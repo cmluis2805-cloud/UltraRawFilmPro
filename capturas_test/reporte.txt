@@ -1,0 +1,73 @@
+﻿UltraRaw Film Pro - reporte de prueba en dispositivo
+Fecha:      2026-12-11 21:02:59
+Serial:     R5CR92J7MKB
+Modelo:     SM-G998U1 (Android 15, API 35)
+Paquete:    com.ultraraw.filmpro
+APK:        H:\claude\UltraRawFilmPro\app\build\outputs\apk\debug\app-debug.apk
+Pantalla:   1440x3200 px @ 560 dpi
+
+Capturas:
+  H:\claude\UltraRawFilmPro\capturas_test\01_vista_principal.png
+  H:\claude\UltraRawFilmPro\capturas_test\02_menu_opciones.png
+  H:\claude\UltraRawFilmPro\capturas_test\03_tras_disparo.png
+
+OK    adb: C:\Users\Pzycho\AppData\Local\Android\Sdk\platform-tools\adb.exe
+OK    Carpeta de capturas: H:\claude\UltraRawFilmPro\capturas_test
+OK    Dispositivo: R5CR92J7MKB
+      Modelo: SM-G998U1 | Android 15 (API 35)
+      Pantalla: 1440x3200 px | 560 dpi | factor dp x3.5
+      APK: H:\claude\UltraRawFilmPro\app\build\outputs\apk\debug\app-debug.apk (27.2 MB)
+      adb install -r -t (conservando datos)...
+      Performing Streamed Install
+Success
+OK    APK instalado en el dispositivo
+OK    pm grant android.permission.CAMERA (comando aceptado)
+      WRITE_EXTERNAL_STORAGE no aplica en API 35 (solo <=28); el DNG se escribe via MediaStore.
+OK    pm grant android.permission.READ_MEDIA_IMAGES (comando aceptado)
+OK    pm grant android.permission.READ_EXTERNAL_STORAGE (comando aceptado)
+OK    appops CAMERA = allow
+OK    appops READ_EXTERNAL_STORAGE = allow
+OK    appops WRITE_EXTERNAL_STORAGE = allow
+OK    appops READ_MEDIA_IMAGES = allow
+OK    CAMERA verificada como granted=true
+OK    android.permission.CAMERA -> granted=true
+      android.permission.WRITE_EXTERNAL_STORAGE -> no declarado en el manifest (sin efecto en API 35)
+      android.permission.READ_EXTERNAL_STORAGE -> no declarado en el manifest (sin efecto en API 35)
+      android.permission.READ_MEDIA_IMAGES -> no declarado en el manifest (sin efecto en API 35)
+      Starting: Intent { cmp=com.ultraraw.filmpro/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.ultraraw.filmpro/.MainActivity
+TotalTime: 915
+WaitTime: 923
+Complete
+AVISO No se detecto la vista de camara en la jerarquia de UI; sigo con las capturas.
+OK    Captura guardada: H:\claude\UltraRawFilmPro\capturas_test\01_vista_principal.png (948 KB)
+AVISO La app no esta en primer plano; se relanza.
+AVISO No se pudo confirmar que la app este en primer plano.
+AVISO No se encontro el boton Opciones en la UI; uso coordenada calculada.
+      tap boton Opciones (fallback) en (1321,192)
+AVISO No se detecto el texto OPCIONES; se captura igualmente la pantalla actual.
+OK    Captura guardada: H:\claude\UltraRawFilmPro\capturas_test\02_menu_opciones.png (949 KB)
+AVISO La app no esta en primer plano; se relanza.
+FALLO La app no quedo en primer plano antes del disparo.
+      DNG existentes antes del disparo: 5
+        /sdcard/DCIM/UltraRawFilmPro/URAW_20261211_194812_876.dng
+        /sdcard/DCIM/UltraRawFilmPro/URAW_20261211_195011_104.dng
+        /sdcard/DCIM/UltraRawFilmPro/URAW_20261211_195240_254.dng
+        /sdcard/DCIM/UltraRawFilmPro/URAW_20261211_195348_365.dng
+        /sdcard/DCIM/UltraRawFilmPro/URAW_20261211_195840_356.dng
+AVISO No se encontro el obturador en la UI; uso coordenada calculada.
+      tap obturador (fallback) en (720,2892)
+      Esperando el DNG (maximo 25 s; RAW+DNG puede tardar varios segundos)...
+OK    Captura guardada: H:\claude\UltraRawFilmPro\capturas_test\03_tras_disparo.png (3797 KB)
+FALLO No se creo ningun .dng nuevo en 25 s.
+      /sdcard/DCIM/UltraRawFilmPro -> 5 DNG(s)
+      /sdcard/Pictures/UltraRawFilmPro -> 0 DNG(s)
+      Posibles causas: el dialogo de permiso de camara siguio abierto, el dispositivo no expone RAW_SENSOR,
+      el obturador estaba bloqueado por el carrete, o el disparo cayo fuera del boton.
+      Logcat relevante: H:\claude\UltraRawFilmPro\capturas_test\logcat.txt
+
+RESULTADO: CON FALLOS (2):
+  - La app no quedo en primer plano antes del disparo.
+  - No se creo ningun .dng nuevo en 25 s.

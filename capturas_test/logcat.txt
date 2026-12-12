@@ -1,0 +1,31 @@
+﻿12-11 21:02:05.203  1914  6346 V ActivityManager: Got obituary of 7939:com.ultraraw.filmpro
+12-11 21:02:05.204  2040  2309 D Camera2ClientBase: Camera 0: start to disconnect
+12-11 21:02:05.204  2040  2309 D Camera2ClientBase: Camera 0: serializationLock acquired
+12-11 21:02:05.204  2040  2309 D Camera2ClientBase: Camera 0: Shutting down
+12-11 21:02:05.204  2040  2309 I Camera2ClientBase: ~Camera2ClientBase: Client object's dtor for Camera Id 0 completed. Client was: com.ultraraw.filmpro (PID 7939, UID 10333)
+12-11 21:02:05.220  1708  1708 E SurfaceFlinger: alpha changed 0.062 -> 0.000 - Surface(name=e3c701b Application Error: com.ultraraw.filmpro)/@0x4c4ea71 - animation-leash of window_animation#3382
+12-11 21:02:05.311  1914  2282 I WindowManager: Reparenting to original parent: Surface(name=WindowToken{a105715 type=2003 android.view.ViewRootImpl$W@f96a2ff})/@0xbac7056, destroy=true, syncState=0, syncCommitDepth=0, surface=Surface(name=e3c701b Application Error: com.ultraraw.filmpro)/@0x4c4ea71
+12-11 21:02:05.321  1914  2282 I WindowManager: Destroying surface Surface(name=Application Error: com.ultraraw.filmpro)/@0xd8210f2 called by com.android.server.wm.WindowStateAnimator.destroySurface:11 com.android.server.wm.WindowStateAnimator.destroySurfaceLocked:54 com.android.server.wm.WindowState.removeImmediately:43 com.android.server.wm.WindowState.handleCompleteDeferredRemoval:16 com.android.server.wm.WindowContainer.handleCompleteDeferredRemoval:21 com.android.server.wm.WindowContainer.handleCompleteDeferredRemoval:21 com.android.server.wm.WindowContainer.handleCompleteDeferredRemoval:21 com.android.server.wm.WindowContainer.handleCompleteDeferredRemoval:21 
+12-11 21:02:05.329  1708  1708 I SurfaceFlinger: Layer [Application Error: com.ultraraw.filmpro#3371] hidden!! flag(1)
+12-11 21:02:05.330  1708  1708 I SurfaceFlinger: [LayerHierarchy{RequestedLayerState{e3c701b Application Error: com.ultraraw.filmpro#3368} 1 children}] reparent to OffscreenRoot
+12-11 21:02:05.330  1708  1708 I SurfaceFlinger: [LayerHierarchy{RequestedLayerState{e3c701b Application Error: com.ultraraw.filmpro#3368} 1 children}] RelativeParent to null
+12-11 21:02:05.330  1708  1708 I SurfaceFlinger: [LayerHierarchy{RequestedLayerState{Application Error: com.ultraraw.filmpro#3371} no children}] reparent to OffscreenRoot
+12-11 21:02:05.330  1708  1708 I SurfaceFlinger: [LayerHierarchy{RequestedLayerState{Application Error: com.ultraraw.filmpro#3371} no children}] RelativeParent to null
+12-11 21:02:05.330  1708  1708 I SurfaceFlinger: [LayerHierarchy{RequestedLayerState{Surface(name=e3c701b Application Error: com.ultraraw.filmpro)/@0x4c4ea71 - animation-leash of window_animation#3382} no children}] reparent to OffscreenRoot
+12-11 21:02:05.330  1708  1708 I SurfaceFlinger: [LayerHierarchy{RequestedLayerState{Surface(name=e3c701b Application Error: com.ultraraw.filmpro)/@0x4c4ea71 - animation-leash of window_animation#3382} no children}] RelativeParent to null
+12-11 21:02:05.332  1708  1708 I SurfaceFlinger: id=3371 Removed Application Error: com.ultraraw.filmpro#3371 (186)
+12-11 21:02:05.332  1708  1708 I SurfaceFlinger: id=3382 Removed Surface(name=e3c701b Application Error: com.ultraraw.filmpro)/@0x4c4ea71 - animation-leash of window_animation#3382 (186)
+12-11 21:02:05.332  1708  1708 I SurfaceFlinger: id=3368 Removed e3c701b Application Error: com.ultraraw.filmpro#3368 (186)
+12-11 21:02:05.337  1708  1708 I SurfaceFlinger: destroyed Surface(name=e3c701b Application Error: com.ultraraw.filmpro)/@0x4c4ea71 - animation-leash of window_animation#3382
+12-11 21:02:05.337  1708  1708 I SurfaceFlinger: destroyed Application Error: com.ultraraw.filmpro#3371
+12-11 21:02:05.337  1708  1708 I SurfaceFlinger: destroyed e3c701b Application Error: com.ultraraw.filmpro#3368
+12-11 21:02:05.338  1708  1708 I Layer   : id=3382 Destroyed Surface(name=e3c701b Application Error: com.ultraraw.filmpro)/@0x4c4ea71 - animation-leash of window_animation#3382
+12-11 21:02:05.339  1708  1708 I Layer   : id=3368 Destroyed e3c701b Application Error: com.ultraraw.filmpro#3368
+12-11 21:02:05.339  1708  1708 I Layer   : id=3371 Destroyed Application Error: com.ultraraw.filmpro#3371
+12-11 21:02:05.792 23786 23786 I adbd    : adbd service requested 'shell,v2,raw:ls /sdcard/DCIM/UltraRawFilmPro'
+12-11 21:02:05.865 23786 23786 I adbd    : adbd service requested 'shell,v2,raw:ls /sdcard/Pictures/UltraRawFilmPro'
+12-11 21:02:06.290  1914  3429 I Pageboost: db update :com.ultraraw.filmpro ret 1
+12-11 21:02:06.937 23786 23786 I adbd    : adbd service requested 'shell,v2,raw:ls /sdcard/DCIM/UltraRawFilmPro'
+12-11 21:02:07.005 23786 23786 I adbd    : adbd service requested 'shell,v2,raw:ls /sdcard/Pictures/UltraRawFilmPro'
+12-11 21:02:10.490 23786 23786 I adbd    : adbd service requested 'shell,v2,raw:ls /sdcard/DCIM/UltraRawFilmPro'
+12-11 21:02:10.558 23786 23786 I adbd    : adbd service requested 'shell,v2,raw:ls /sdcard/Pictures/UltraRawFilmPro'
