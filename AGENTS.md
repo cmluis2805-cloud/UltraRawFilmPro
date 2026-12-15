@@ -14,3 +14,9 @@ Real-time preview rendering incorporates mode-specific cropping and color gradin
 The bottom control panel provides a tactile interface for manual ISO and shutter adjustments.
 Roll management tracks film capacity and usage with an analog-inspired workflow.
 The visual language uses Matte Black with Leica Red and Hasselblad Orange accents.
+
+## Lecciones Aprendidas y Reglas Críticas (No Repetir)
+1. **Nunca apagar el `ExecutorService` dentro de `closeCamera()` al cambiar de lente.** Hacerlo solo en `release()` para evitar `RejectedExecutionException`.
+2. **En `FilmRenderer.kt`, intercambiar siempre `previewWidth` y `previewHeight` cuando `SENSOR_ORIENTATION` sea 90° o 270°** antes de calcular la relación de aspecto 3:4, para evitar imágenes estiradas.
+3. **En Samsung Galaxy S21 Ultra (Android 15), enrutar las lentes 0.6x / 1x / 3x / 10x mediante `OutputConfiguration.setPhysicalCameraId()`** con respaldo en `CONTROL_ZOOM_RATIO`.
+4. **Después de cada cambio de código, validar compilación con `.\gradlew assembleDebug`.**

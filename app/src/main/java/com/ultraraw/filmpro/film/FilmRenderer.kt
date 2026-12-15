@@ -280,21 +280,15 @@ class FilmRenderer(private val context: Context) : GLSurfaceView.Renderer {
      * por sí mismo, así que no existe doble rotación.
      */
     private fun updateOrientationTransform() {
-        // Rotación de -90° (girada a la izquierda) confirmada por el usuario
-        val cw = (uprightRotationDeg() - 90 + 360) % 360
-        // Rotar la geometría en NDC gira el contenido en sentido antihorario en pantalla.
-        val ccw = (360 - cw) % 360
-        Matrix.setRotateM(rotateMatrix, 0, ccw.toFloat(), 0f, 0f, 1f)
+        Matrix.setIdentityM(rotateMatrix, 0)
         if (lensMirrored) Matrix.scaleM(rotateMatrix, 0, -1f, 1f, 1f)
 
-        // Tamaño aparente de la imagen ya orientada.
-        val swapped = cw % 180 != 0
-        val imgW = if (swapped) bufferHeight else bufferWidth
-        val imgH = if (swapped) bufferWidth else bufferHeight
+        // Mejora 2: En visor vertical (SENSOR_ORIENTATION 90°/270°), intercambiar dimensiones antes del center-crop para evitar deformación.
+        val imgW = if (sensorOrientationDeg == 90 || sensorOrientationDeg == 270) bufferHeight else bufferWidth
+        val imgH = if (sensorOrientationDeg == 90 || sensorOrientationDeg == 270) bufferWidth else bufferHeight
         val imgAspect = imgW.toFloat() / imgH.toFloat()
         val viewAspect = viewWidth.toFloat() / viewHeight.toFloat()
 
-        // Recorte central (cover): conserva la relación de aspecto sin bandas negras.
         var sx = 1f
         var sy = 1f
         if (imgAspect > viewAspect) {
@@ -814,3 +808,5 @@ object CubeParser {
         return CubeLut(size, vals.take(expected).toFloatArray())
     }
 }
+
+

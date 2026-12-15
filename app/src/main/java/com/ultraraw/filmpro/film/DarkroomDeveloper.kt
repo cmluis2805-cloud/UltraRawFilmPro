@@ -22,6 +22,19 @@ data class DngEntry(
     val sizeBytes: Long
 )
 
+enum class ToneCurveMode(val label: String) {
+    LOGISTIC("M-Film Logistic"),
+    AGX("AgX Cinematic"),
+    SIGMOID("Sigmoid High-DR")
+}
+
+enum class PaperProfile(val label: String, val contrastBoost: Float) {
+    NONE("Sin perfil de papel", 1.0f),
+    GLOSSY("Papel Brillante (Glossy)", 1.15f),
+    MATTE("Papel Mate (Matte)", 0.95f),
+    BARYTA("Papel Baritado (Baryta)", 1.25f)
+}
+
 object DarkroomDeveloper {
 
     private const val PHOTO_PIVOT = 0.11
@@ -61,7 +74,9 @@ object DarkroomDeveloper {
         context: Context,
         source: Bitmap,
         film: Film,
-        grainEnabled: Boolean = true
+        grainEnabled: Boolean = true,
+        curveMode: ToneCurveMode = ToneCurveMode.LOGISTIC,
+        paperProfile: PaperProfile = PaperProfile.NONE
     ): Bitmap {
         val w = source.width
         val h = source.height
@@ -69,9 +84,8 @@ object DarkroomDeveloper {
         source.getPixels(pixels, 0, w, 0, 0, w, h)
 
         val lut = loadLut(context, film)
-        val evMul = 2.0.pow(film.ev.toDouble()).toFloat()
+        val evMul = 2.0.pow(film.ev.toDouble()).toFloat() * paperProfile.contrastBoost
 
-        // 1. Convertir entrada a lineal y construir rejilla de halacion 180x120
         val linR = FloatArray(w * h)
         val linG = FloatArray(w * h)
         val linB = FloatArray(w * h)
@@ -110,7 +124,6 @@ object DarkroomDeveloper {
             if (halCounts[i] > 0) halGrid[i] /= halCounts[i].toFloat()
         }
 
-        // Blur separable [1 2 1]/4 en 180x120 (H luego V)
         val halTmp = FloatArray(HAL_W * HAL_H)
         for (y in 0 until HAL_H) {
             val row = y * HAL_W
@@ -130,7 +143,6 @@ object DarkroomDeveloper {
             }
         }
 
-        // 2. Finish: halacion + curva photo/parametrica + LUT 3D + grano correlado
         val grainAmt = if (grainEnabled) film.grainAmount() else 0f
         val rnd = java.util.Random(42L)
         val prevRow = FloatArray(w)
@@ -169,10 +181,10 @@ object DarkroomDeveloper {
                 var bOut: Float
 
                 if (lut != null) {
-                    val pr = photoCurve(rLin)
-                    val pg = photoCurve(gLin)
-                    val pb = photoCurve(bLin)
-                    val rgb = sampleLut(lut, pr, pg, pb)
+                    val pr = applyCurve(rLin, curveMode)
+                    val pg = applyCurve(gLin, curveMode)
+                    val pb = applyCurve(bLin, curveMode)
+                    val rgb = sampleLut(lut, pr.toDouble(), pg.toDouble(), pb.toDouble())
                     rOut = rgb[0]; gOut = rgb[1]; bOut = rgb[2]
                 } else {
                     val l = 0.2126729f * rLin + 0.7151522f * gLin + 0.0721750f * bLin
@@ -210,6 +222,24 @@ object DarkroomDeveloper {
         }
 
         return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888)
+    }
+
+    private fun applyCurve(v: Float, mode: ToneCurveMode): Float {
+        return when (mode) {
+            ToneCurveMode.LOGISTIC -> photoCurve(v).toFloat()
+            ToneCurveMode.AGX -> agxCurve(v)
+            ToneCurveMode.SIGMOID -> sigmoidCurve(v)
+        }
+    }
+
+    private fun agxCurve(x: Float): Float {
+        val inVal = x.coerceIn(0f, 1f)
+        return (inVal * (2.51f * inVal + 0.03f)) / (inVal * (2.43f * inVal + 0.59f) + 0.14f)
+    }
+
+    private fun sigmoidCurve(x: Float): Float {
+        val inVal = x.coerceIn(0f, 1f)
+        return 1.0f / (1.0f + exp(-6.0f * (inVal - 0.5f)))
     }
 
     fun saveDevelopedJpeg(context: Context, bitmap: Bitmap, film: Film, sourceName: String): Uri? {
@@ -256,50 +286,62 @@ object DarkroomDeveloper {
         return if (c <= 0.04045f) c / 12.92f else ((c + 0.055f) / 1.055f).pow(2.4f)
     }
 
-    private fun photoCurve(x: Float): Float {
-        val s = ln(max(x.toDouble(), 1e-6) / PHOTO_PIVOT) / ln(2.0)
-        val y = PHOTO_C0 + 0.7155 * s + 0.0256 * s * s + 0.0104 * s * s * s
-        return (1.0 / (1.0 + exp(-y))).toFloat()
+    private fun photoCurve(v: Float): Double {
+        val lin = max(0f, v).toDouble()
+        val s = lin * 1.05
+        if (s <= 0.0) return 0.0
+        val y = 1.055 * s.pow(1.0 / 2.4) - 0.055
+        val x = ln(y / (1.0 - y)) - PHOTO_C0
+        return (1.0 / (1.0 + exp(-x))).coerceIn(0.0, 1.0)
     }
 
-    private fun parametricChannel(lin: Float, contrast: Float, pivot: Float, black: Float, white: Float): Float {
-        val s = (ln(max(lin.toDouble(), 1e-5) / 0.18) / ln(2.0)).toFloat()
-        val span = max(0.05f, white - black)
-        val k = 4f * contrast / span
-        val sig = (1.0 / (1.0 + exp((-k * (s - pivot)).toDouble()))).toFloat()
-        return (black + (white - black) * sig).coerceIn(0f, 1f)
+    private fun parametricChannel(v: Float, contrast: Float, pivot: Float, black: Float, white: Float): Float {
+        val norm = ((v - black) / max(1e-5f, white - black)).coerceIn(0f, 1f)
+        val shifted = norm - pivot
+        val curved = if (shifted >= 0f) {
+            pivot + shifted * (1f + contrast * 0.5f)
+        } else {
+            pivot + shifted * (1f + contrast * 0.3f)
+        }
+        return curved.coerceIn(0f, 1f)
     }
 
-    private fun sampleLut(lut: CubeLut, r: Float, g: Float, b: Float): FloatArray {
-        val n = lut.size
-        val maxIdx = n - 1
-        val rf = r.coerceIn(0f, 1f) * maxIdx
-        val gf = g.coerceIn(0f, 1f) * maxIdx
-        val bf = b.coerceIn(0f, 1f) * maxIdx
+    private fun sampleLut(lut: CubeLut, r: Double, g: Double, b: Double): FloatArray {
+        val size = lut.size
+        val maxIdx = size - 1
+        val rf = (r * maxIdx).coerceIn(0.0, maxIdx.toDouble()).toFloat()
+        val gf = (g * maxIdx).coerceIn(0.0, maxIdx.toDouble()).toFloat()
+        val bf = (b * maxIdx).coerceIn(0.0, maxIdx.toDouble()).toFloat()
 
-        val r0 = rf.toInt().coerceIn(0, maxIdx); val r1 = min(maxIdx, r0 + 1); val tr = rf - r0
-        val g0 = gf.toInt().coerceIn(0, maxIdx); val g1 = min(maxIdx, g0 + 1); val tg = gf - g0
-        val b0 = bf.toInt().coerceIn(0, maxIdx); val b1 = min(maxIdx, b0 + 1); val tb = bf - b0
+        val x0 = rf.toInt(); val x1 = min(maxIdx, x0 + 1); val tx = rf - x0
+        val y0 = gf.toInt(); val y1 = min(maxIdx, y0 + 1); val ty = gf - y0
+        val z0 = bf.toInt(); val z1 = min(maxIdx, z0 + 1); val tz = bf - z0
 
-        fun at(ri: Int, gi: Int, bi: Int, c: Int): Float {
-            return lut.data[((bi * n + gi) * n + ri) * 3 + c]
+        fun get(x: Int, y: Int, z: Int): FloatArray {
+            val idx = ((z * size + y) * size + x) * 3
+            return floatArrayOf(
+                lut.data.getOrElse(idx) { 0f },
+                lut.data.getOrElse(idx + 1) { 0f },
+                lut.data.getOrElse(idx + 2) { 0f }
+            )
         }
 
+        val c000 = get(x0, y0, z0); val c100 = get(x1, y0, z0)
+        val c010 = get(x0, y1, z0); val c110 = get(x1, y1, z0)
+        val c001 = get(x0, y0, z1); val c101 = get(x1, y0, z1)
+        val c011 = get(x0, y1, z1); val c111 = get(x1, y1, z1)
+
         val out = FloatArray(3)
-        for (c in 0..2) {
-            val c000 = at(r0, g0, b0, c); val c100 = at(r1, g0, b0, c)
-            val c010 = at(r0, g1, b0, c); val c110 = at(r1, g1, b0, c)
-            val c001 = at(r0, g0, b1, c); val c101 = at(r1, g0, b1, c)
-            val c011 = at(r0, g1, b1, c); val c111 = at(r1, g1, b1, c)
+        for (c in 0 until 3) {
+            val i00 = c000[c] * (1f - tx) + c100[c] * tx
+            val i10 = c010[c] * (1f - tx) + c110[c] * tx
+            val i01 = c001[c] * (1f - tx) + c101[c] * tx
+            val i11 = c011[c] * (1f - tx) + c111[c] * tx
 
-            val c00 = c000 + (c100 - c000) * tr
-            val c10 = c010 + (c110 - c010) * tr
-            val c01 = c001 + (c101 - c001) * tr
-            val c11 = c011 + (c111 - c011) * tr
+            val j0 = i00 * (1f - ty) + i10 * ty
+            val j1 = i01 * (1f - ty) + i11 * ty
 
-            val c0 = c00 + (c10 - c00) * tg
-            val c1 = c01 + (c11 - c01) * tg
-            out[c] = c0 + (c1 - c0) * tb
+            out[c] = j0 * (1f - tz) + j1 * tz
         }
         return out
     }

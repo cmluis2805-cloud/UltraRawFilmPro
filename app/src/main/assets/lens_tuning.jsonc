@@ -1,0 +1,8 @@
+{
+  "lenses": {
+    "0.6x": { "focal": 13, "blackLevel": 64, "noiseThreshold": 0.02, "stackCount": 8 },
+    "1x": { "focal": 24, "blackLevel": 64, "noiseThreshold": 0.015, "stackCount": 1 },
+    "3x": { "focal": 70, "blackLevel": 64, "noiseThreshold": 0.025, "stackCount": 6 },
+    "10x": { "focal": 240, "blackLevel": 64, "noiseThreshold": 0.035, "stackCount": 8 }
+  }
+}

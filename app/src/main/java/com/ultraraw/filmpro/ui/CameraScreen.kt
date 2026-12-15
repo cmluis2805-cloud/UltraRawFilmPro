@@ -1,7 +1,12 @@
 ﻿package com.ultraraw.filmpro.ui
 
 import android.graphics.Bitmap
+import android.widget.Toast
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -9,10 +14,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,12 +30,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -38,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ultraraw.filmpro.ai.AiSceneDirector
 import com.ultraraw.filmpro.camera.*
 import com.ultraraw.filmpro.film.DarkroomDeveloper
 import com.ultraraw.filmpro.film.DngEntry
@@ -50,18 +62,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.absoluteValue
 import kotlin.math.min
 import kotlin.math.roundToInt
-
-/*
- * CameraScreen — réplica de Samsung Expert RAW (One UI) en vertical, con esteroides.
- *
- * Vista de cámara:
- *   1) Barra superior mínima: RAW · NATURAL · Herramientas.
- *   2) Visor 3:4 despejado con Tap-to-Focus (cuadro ámbar).
- *   3) Zona inferior en 3 filas: lentes · parámetros manuales con diales · obturador/rollo/última foto.
- * Todo lo demás vive dentro de la hoja de Herramientas en 5 pestañas.
- */
 
 private val CameraYellow = ExpertRawPalette.Amber
 private val ChromeDim = ExpertRawPalette.Chrome
@@ -83,10 +86,6 @@ private val SceneModes: List<Pair<CameraSceneMode, String>> = listOf(
     CameraSceneMode.MONOCHROM to "Monocrom"
 )
 
-/**
- * Película neutra del modo NATURAL: sin curva de color, sin halación,
- * sin grano y sin tinte nocturno. Es el "film off" del renderer.
- */
 private val NaturalFilm = Film(
     key = "natural",
     brand = "Ultra Raw",
@@ -142,8 +141,12 @@ fun CameraScreen(
         return
     }
 
+    val context = LocalContext.current
     val config = remember { ProCameraConfigViewModel() }
     var showOptions by remember { mutableStateOf(false) }
+    var captureMode by remember { mutableStateOf(CaptureMode.IMAGE) }
+    var showMFilmRollSheet by remember { mutableStateOf(false) }
+
     var expandedParam by remember { mutableStateOf<ParamKey?>(null) }
     var focusPoint by remember { mutableStateOf<Offset?>(null) }
     var focusTrigger by remember { mutableIntStateOf(0) }
@@ -175,11 +178,9 @@ fun CameraScreen(
         }
     }
 
-    /**
-     * NATURAL: apaga película, grano, halación y tintes, deja todos los
-     * parámetros en AUTO y el encuadre limpio en 3:4.
-     */
     fun applyNaturalShot() {
+        captureMode = CaptureMode.IMAGE
+        showMFilmRollSheet = false
         config.resetToNaturalShot()
         if (state.grainEnabled) onToggleGrain()
         onStateChange(
@@ -201,7 +202,19 @@ fun CameraScreen(
         tick()
     }
 
+    fun onModeChanged(newMode: CaptureMode) {
+        tick()
+        captureMode = newMode
+        if (newMode == CaptureMode.MFILM) {
+            showMFilmRollSheet = true
+        } else {
+            showMFilmRollSheet = false
+            applyNaturalShot()
+        }
+    }
+
     val naturalActive = selectedFilm.key == NaturalFilm.key &&
+        captureMode == CaptureMode.IMAGE &&
         state.isoIndex == 0 &&
         state.shutterIndex == 0 &&
         state.evIndex == 0 &&
@@ -224,31 +237,60 @@ fun CameraScreen(
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
-        // ---------- 1. Barra superior mínima ----------
+        // ---------- 1. Barra superior EVF Mirrorless (PhotonCamera Style) ----------
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(ExpertRawPalette.OledBlack)
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            // RAW / COMP Toggle
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(7.dp))
-                    .border(1.dp, ExpertRawPalette.Hairline, RoundedCornerShape(7.dp))
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(ExpertRawPalette.Card)
+                    .border(1.dp, ExpertRawPalette.Hairline, RoundedCornerShape(8.dp))
+                    .clickable {
+                        tick()
+                        val nextComp = !config.capturePrefs.rawPlusJpeg
+                        config.capturePrefs = config.capturePrefs.copy(rawPlusJpeg = nextComp)
+                        Toast.makeText(context, if (nextComp) "COMP RAW Activo" else "PURE RAW Activo", Toast.LENGTH_SHORT).show()
+                    }
+                    .padding(horizontal = 8.dp, vertical = 5.dp)
             ) {
                 Text(
-                    "RAW",
-                    color = Color.White,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 2.sp
+                    text = if (config.capturePrefs.rawPlusJpeg) "COMP RAW" else "PURE RAW",
+                    color = CameraYellow,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            // 2X Double Exposure Toggle
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (DoubleExposureManager.isEnabled) CameraYellow else ExpertRawPalette.Card)
+                    .clickable {
+                        tick()
+                        DoubleExposureManager.isEnabled = !DoubleExposureManager.isEnabled
+                        Toast.makeText(context, if (DoubleExposureManager.isEnabled) "Doble Exposición 2X Activada" else "2X Desactivada", Toast.LENGTH_SHORT).show()
+                    }
+                    .padding(horizontal = 8.dp, vertical = 5.dp)
+            ) {
+                Text(
+                    text = "2X EXP",
+                    color = if (DoubleExposureManager.isEnabled) Color.Black else Color.White,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold
                 )
             }
 
             Spacer(Modifier.weight(1f))
 
+            // NATURAL Button
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
@@ -259,7 +301,7 @@ fun CameraScreen(
                         RoundedCornerShape(50)
                     )
                     .clickable { applyNaturalShot() }
-                    .padding(horizontal = 14.dp, vertical = 7.dp)
+                    .padding(horizontal = 12.dp, vertical = 5.dp)
             ) {
                 Text(
                     "NATURAL",
@@ -270,31 +312,39 @@ fun CameraScreen(
                 )
             }
 
-            Spacer(Modifier.width(10.dp))
-
+            // Visor Puro Toggle
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(34.dp)
                     .clip(CircleShape)
-                    .border(
-                        1.dp,
-                        if (showOptions) CameraYellow.copy(alpha = 0.7f) else ExpertRawPalette.Hairline,
-                        CircleShape
-                    )
+                    .background(if (config.hudState.pureViewfinderMode) CameraYellow else ExpertRawPalette.Card)
+                    .clickable {
+                        tick()
+                        config.hudState = config.hudState.copy(pureViewfinderMode = !config.hudState.pureViewfinderMode)
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("👁", fontSize = 14.sp)
+            }
+
+            // Menú ☰ (Abrir panel de herramientas de 5 pestañas)
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(ExpertRawPalette.Card)
+                    .border(1.dp, if (showOptions) CameraYellow else ExpertRawPalette.Hairline, CircleShape)
                     .clickable {
                         tick()
                         showOptions = true
                     },
                 contentAlignment = Alignment.Center
             ) {
-                TuneGlyph(
-                    modifier = Modifier.size(20.dp),
-                    tint = if (showOptions) CameraYellow else Color.White
-                )
+                Text("☰", color = if (showOptions) CameraYellow else Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
         }
 
-        // ---------- 2. Visor 3:4 limpio ----------
+        // ---------- 2. Visor 3:4 con IA y Tap-to-Focus ----------
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -342,9 +392,55 @@ fun CameraScreen(
                                 .height(60.dp)
                         )
                     }
+
+                    // Píldora de Sugerencia del Director de Fotografía IA
+                    val aiSuggestion = remember(selectedFilm) {
+                        AiSceneDirector.classifyAndRecommend(20f, state.lens)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 8.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color.Black.copy(alpha = 0.8f))
+                            .border(1.dp, CameraYellow.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+                            .clickable {
+                                tick()
+                                onFilmSelected(aiSuggestion.recommendedFilm)
+                                onSelectLens(aiSuggestion.recommendedLens)
+                                captureMode = CaptureMode.MFILM
+                            }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "✨ ${aiSuggestion.sceneName}",
+                                color = CameraYellow,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(CameraYellow)
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "APLICAR",
+                                    color = Color.Black,
+                                    fontSize = 8.sp,
+                                    fontWeight = FontWeight.Black
+                                )
+                            }
+                        }
+                    }
+
                     if (hud.showTelemetry) {
                         Text(
-                            "DNG · ${selectedFilm.displayName}",
+                            if (captureMode == CaptureMode.MFILM) "M-FILM · ${selectedFilm.displayName}" else "DNG · Digital",
                             color = Color.White.copy(alpha = 0.5f),
                             fontSize = 9.sp,
                             modifier = Modifier
@@ -363,7 +459,6 @@ fun CameraScreen(
                     }
                 }
 
-                // Máscara de relación de aspecto (el visor base sigue siendo 3:4).
                 if (!config.hudState.pureViewfinderMode) {
                     AspectCropOverlay(
                         mode = config.aspectRatio,
@@ -375,6 +470,10 @@ fun CameraScreen(
                     TapFocusReticle(
                         point = point,
                         trigger = focusTrigger,
+                        currentEv = state.evIndex,
+                        onEvChange = { ev ->
+                            onStateChange(state.copy(evIndex = ev))
+                        },
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -414,39 +513,117 @@ fun CameraScreen(
                         )
                     }
                 }
+
+                if (config.hudState.pureViewfinderMode) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(12.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color.Black.copy(alpha = 0.6f))
+                            .border(1.dp, CameraYellow.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                            .clickable {
+                                config.hudState = config.hudState.copy(pureViewfinderMode = false)
+                            }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            "SALIR DE VISOR PURO ✕",
+                            color = CameraYellow,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
         }
 
-        // ---------- 3. Zona inferior en 3 filas ----------
+        // ---------- 3. Zona inferior de controles (PhotonCamera Lens Ring & Dials) ----------
         Column(modifier = Modifier.fillMaxWidth().background(ExpertRawPalette.OledBlack)) {
-            // Fila 1 — lentes físicas reales: 0.6x · 1x · 3x · 10x
+            // Carrusel de Modos (IMAGEN, RETRATO, M-FILM, PANORÁMICA)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp, bottom = 2.dp),
+                    .padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CaptureModeSelector(
+                    currentMode = captureMode,
+                    onModeChanged = { mode -> onModeChanged(mode) }
+                )
+            }
+
+            if (captureMode == CaptureMode.MFILM && !showMFilmRollSheet) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(ExpertRawPalette.Card)
+                            .border(1.dp, CameraYellow.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                            .clickable {
+                                tick()
+                                showMFilmRollSheet = true
+                            }
+                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "🎞️ ${selectedFilm.displayName} · 🔴 ${roll.used + 1} / ${roll.capacity}",
+                            color = CameraYellow,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+
+            // Anillo selector de lentes PhotonCamera (13mm 0.6x / 24mm 1x / 70mm 3x / 240mm 10x)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp, bottom = 2.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 listOf(
-                    LensType.ULTRA_WIDE,
-                    LensType.WIDE,
-                    LensType.TELE_3X,
-                    LensType.TELE_10X
-                ).forEach { type ->
-                    LensPill(
-                        label = type.zoomLabel.removeSuffix("x"),
-                        available = lenses.isEmpty() || lenses.any { it.type == type },
-                        selected = state.lens == type,
-                        // Siempre clicable: el controlador hace zoom digital si la sub-lente falta.
-                        onClick = {
-                            tick()
-                            onSelectLens(type)
-                        }
-                    )
+                    LensType.ULTRA_WIDE to "13mm 0.6x",
+                    LensType.WIDE to "24mm 1x",
+                    LensType.TELE_3X to "70mm 3x",
+                    LensType.TELE_10X to "240mm 10x"
+                ).forEach { (type, label) ->
+                    val available = lenses.isEmpty() || lenses.any { it.type == type }
+                    val selected = state.lens == type
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 4.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (selected) Color.White else ExpertRawPalette.Card)
+                            .border(1.dp, if (selected) Color.White else ExpertRawPalette.Hairline, RoundedCornerShape(12.dp))
+                            .clickable {
+                                tick()
+                                onSelectLens(type)
+                            }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = label,
+                            color = if (selected) Color.Black else ValueWhite,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
 
-            // Fila 2 — parámetros manuales + dial deslizable
+            // Diales manuales graduados (ISO, SPEED, EV, FOCUS, WB)
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     ParamChip(
@@ -506,7 +683,6 @@ fun CameraScreen(
                     )
                 }
 
-                // Dial desplegable: solo el parámetro tocado
                 expandedParam?.let { key ->
                     Spacer(Modifier.height(4.dp))
                     ParamDialPanel(
@@ -518,7 +694,7 @@ fun CameraScreen(
                 }
             }
 
-            // Fila 3 — última foto · obturador metálico · rollo
+            // Fila final: Darkroom thumb · Obturador · Selector rápido de rollo
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -547,7 +723,6 @@ fun CameraScreen(
         }
     }
 
-    // ---------- Hoja completa de Herramientas ----------
     if (showOptions) {
         OptionsSheet(
             config = config,
@@ -562,11 +737,390 @@ fun CameraScreen(
             onDismiss = { showOptions = false }
         )
     }
+
+    if (showMFilmRollSheet) {
+        MFilmRollBottomSheet(
+            selectedFilm = selectedFilm,
+            roll = roll,
+            state = state,
+            config = config,
+            onFilmSelected = onFilmSelected,
+            onToggleGrain = onToggleGrain,
+            onRollChange = onRollChange,
+            onDismiss = { showMFilmRollSheet = false }
+        )
+    }
 }
 
 /* ------------------------------------------------------------------ */
-/* Barra inferior                                                      */
+/* Carrusel Coverflow 3D Compacto M-Film (Estilo Referencia M-Film)     */
 /* ------------------------------------------------------------------ */
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MFilmRollBottomSheet(
+    selectedFilm: Film,
+    roll: RollState,
+    state: ManualState,
+    config: ProCameraConfigViewModel,
+    onFilmSelected: (Film) -> Unit,
+    onToggleGrain: () -> Unit,
+    onRollChange: (RollState) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var activeCategory by remember { mutableStateOf(FilmKind.NEG) }
+    val haptic = LocalHapticFeedback.current
+
+    val films = FilmCatalog.all.filter { it.kind == activeCategory }
+    val initialIndex = films.indexOfFirst { it.key == selectedFilm.key }.coerceAtLeast(0)
+
+    val pagerState = rememberPagerState(
+        initialPage = initialIndex,
+        pageCount = { films.size }
+    )
+
+    LaunchedEffect(pagerState.currentPage) {
+        if (films.isNotEmpty()) {
+            val currentFilm = films[pagerState.currentPage.coerceIn(0, films.lastIndex)]
+            if (currentFilm.key != selectedFilm.key) {
+                onFilmSelected(currentFilm)
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = ExpertRawPalette.OledBlack,
+        dragHandle = {
+            Box(
+                Modifier
+                    .padding(top = 8.dp, bottom = 4.dp)
+                    .size(width = 34.dp, height = 4.dp)
+                    .clip(CircleShape)
+                    .background(ExpertRawPalette.Hairline)
+            )
+        }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .wrapContentHeight()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceAround,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                listOf(
+                    FilmKind.NEG to "COLOUR",
+                    FilmKind.SLIDE to "SLIDE",
+                    FilmKind.BW to "B&W",
+                    FilmKind.CINE to "CINE"
+                ).forEach { (kind, label) ->
+                    val active = kind == activeCategory
+                    Text(
+                        text = label,
+                        color = if (active) CameraYellow else ExpertRawPalette.Chrome,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.5.sp,
+                        modifier = Modifier
+                            .clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                activeCategory = kind
+                            }
+                            .padding(vertical = 4.dp)
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            HorizontalPager(
+                state = pagerState,
+                contentPadding = PaddingValues(horizontal = 110.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(110.dp)
+            ) { page ->
+                val film = films.getOrNull(page) ?: return@HorizontalPager
+                val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).absoluteValue
+                val scale = (1f - (pageOffset * 0.25f)).coerceIn(0.75f, 1.1f)
+                val alpha = (1f - (pageOffset * 0.4f)).coerceIn(0.4f, 1f)
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .width(85.dp)
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                            this.alpha = alpha
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    CoverflowCanisterView(
+                        film = film,
+                        selected = page == pagerState.currentPage,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onFilmSelected(film)
+                            config.capturePrefs = config.capturePrefs.copy(halationEnabled = film.halation > 0f)
+                            onDismiss()
+                        }
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(6.dp))
+
+            val currentFilm = films.getOrNull(pagerState.currentPage) ?: selectedFilm
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "${currentFilm.brand} ${currentFilm.name}",
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "ISO ${currentFilm.iso} · ${currentFilm.process}",
+                        color = CameraYellow,
+                        fontSize = 9.sp
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(CameraYellow)
+                        .clickable { onDismiss() }
+                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                ) {
+                    Text("CARGAR", color = Color.Black, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+        }
+    }
+}
+
+@Composable
+private fun CoverflowCanisterView(
+    film: Film,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val canisterColor = filmCanisterColor(film)
+
+    Column(
+        modifier = Modifier
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color(0xFF141311))
+            .border(
+                width = if (selected) 2.dp else 1.dp,
+                color = if (selected) CameraYellow else Color(0xFF2A2825),
+                shape = RoundedCornerShape(8.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .width(18.dp)
+                .height(4.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color(0xFF6B7075), Color(0xFFE2E6EA), Color(0xFF6B7075))
+                    )
+                )
+        )
+        Spacer(Modifier.height(2.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(5.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color(0xFF8A8F93), Color(0xFFD4D8DD), Color(0xFF8A8F93))
+                    )
+                )
+        )
+        Spacer(Modifier.height(2.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .clip(RoundedCornerShape(2.dp))
+                .background(canisterColor)
+                .padding(horizontal = 2.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.width(2.dp), verticalArrangement = Arrangement.SpaceAround) {
+                repeat(3) { Box(Modifier.size(width = 2.dp, height = 6.dp).background(Color(0xFF0A0908), RoundedCornerShape(1.dp))) }
+            }
+            Spacer(Modifier.weight(1f))
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(Color.Black.copy(alpha = 0.85f))
+                        .padding(horizontal = 4.dp, vertical = 1.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "${film.iso}",
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Column(modifier = Modifier.width(2.dp), verticalArrangement = Arrangement.SpaceAround) {
+                repeat(3) { Box(Modifier.size(width = 2.dp, height = 6.dp).background(Color(0xFF0A0908), RoundedCornerShape(1.dp))) }
+            }
+        }
+        Spacer(Modifier.height(2.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(5.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color(0xFF5A5F63), Color(0xFFA0A5A9), Color(0xFF5A5F63))
+                    )
+                )
+        )
+    }
+}
+
+@Composable
+private fun SheetFilmCard(
+    film: Film,
+    selected: Boolean,
+    favorite: Boolean,
+    onSelect: () -> Unit,
+    onToggleFavorite: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .width(85.dp)
+            .height(110.dp)
+            .padding(end = 4.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        CoverflowCanisterView(
+            film = film,
+            selected = selected,
+            onClick = onSelect
+        )
+    }
+}
+
+@Composable
+private fun TapFocusReticle(
+    point: Offset,
+    trigger: Int,
+    currentEv: Int,
+    onEvChange: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var isLocked by remember(trigger) { mutableStateOf(false) }
+    var evOffset by remember(trigger) { mutableFloatStateOf(currentEv.toFloat()) }
+    val alpha = remember { Animatable(1f) }
+
+    LaunchedEffect(trigger) {
+        alpha.snapTo(1f)
+    }
+
+    Box(
+        modifier = modifier
+            .pointerInput(trigger) {
+                detectVerticalDragGestures(
+                    onVerticalDrag = { change, dragAmount ->
+                        change.consume()
+                        evOffset = (evOffset - dragAmount * 0.02f).coerceIn(-4f, 4f)
+                        onEvChange(evOffset.roundToInt())
+                    }
+                )
+            }
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val side = 64.dp.toPx()
+            val half = side / 2f
+            val cx = point.x.coerceIn(half, size.width - half)
+            val cy = point.y.coerceIn(half, size.height - half)
+            val paint = if (isLocked) Color(0xFFFF5252) else CameraYellow.copy(alpha = alpha.value)
+            val stroke = 1.6.dp.toPx()
+            val arm = side * 0.24f
+
+            drawRect(
+                color = paint.copy(alpha = paint.alpha * 0.4f),
+                topLeft = Offset(cx - half, cy - half),
+                size = Size(side, side),
+                style = Stroke(1.dp.toPx())
+            )
+            drawLine(paint, Offset(cx - half, cy - half), Offset(cx - half + arm, cy - half), stroke)
+            drawLine(paint, Offset(cx - half, cy - half), Offset(cx - half, cy - half + arm), stroke)
+            drawLine(paint, Offset(cx + half, cy - half), Offset(cx + half - arm, cy - half), stroke)
+            drawLine(paint, Offset(cx + half, cy - half), Offset(cx + half, cy - half + arm), stroke)
+            drawLine(paint, Offset(cx - half, cy + half), Offset(cx - half + arm, cy + half), stroke)
+            drawLine(paint, Offset(cx - half, cy + half), Offset(cx - half, cy + half - arm), stroke)
+            drawLine(paint, Offset(cx + half, cy + half), Offset(cx + half - arm, cy + half), stroke)
+            drawLine(paint, Offset(cx + half, cy + half), Offset(cx + half, cy + half - arm), stroke)
+            drawCircle(paint, radius = 2.dp.toPx(), center = Offset(cx, cy))
+        }
+
+        val sidePx = 64.dp.value
+        val halfPx = sidePx / 2f
+        val px = point.x.coerceIn(halfPx, 1000f - halfPx)
+        val py = point.y.coerceIn(halfPx, 1000f - halfPx)
+
+        Column(
+            modifier = Modifier
+                .offset(x = (px + halfPx + 8f).dp, y = (py - halfPx).dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color.Black.copy(alpha = 0.75f))
+                .border(1.dp, if (isLocked) Color(0xFFFF5252) else CameraYellow, RoundedCornerShape(8.dp))
+                .padding(horizontal = 6.dp, vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = if (isLocked) "AE/AF LOCKED" else "EV ${String.format("%.1f", evOffset)}",
+                color = if (isLocked) Color(0xFFFF5252) else CameraYellow,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = if (isLocked) "🔓 Desbloquear" else "🔒 Bloquear AE/AF",
+                color = Color.White,
+                fontSize = 8.sp,
+                modifier = Modifier
+                    .clickable { isLocked = !isLocked }
+                    .padding(2.dp)
+            )
+        }
+    }
+}
 
 @Composable
 private fun LensPill(label: String, available: Boolean, selected: Boolean, onClick: () -> Unit) {
@@ -904,10 +1458,6 @@ private fun RollQuickSelector(roll: RollState, film: Film, onRollChange: (RollSt
     }
 }
 
-/* ------------------------------------------------------------------ */
-/* Hoja de Herramientas · 5 pestañas                                   */
-/* ------------------------------------------------------------------ */
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun OptionsSheet(
@@ -924,7 +1474,6 @@ private fun OptionsSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var filmCategory by remember { mutableStateOf<FilmKind?>(null) }
-    var plannerOpen by remember { mutableStateOf(false) }
 
     val hud = config.hudState
     val favs = config.favoritesState
@@ -1060,7 +1609,6 @@ private fun OptionsSheet(
                     .padding(horizontal = 16.dp)
             ) {
                 when (config.toolsTab) {
-                    // ---------- ★ Recetas / Modos ----------
                     0 -> {
                         SectionTitle("★ RECETAS Y MODOS · ${SceneModes.size}")
                         Text(
@@ -1120,8 +1668,6 @@ private fun OptionsSheet(
                         Spacer(Modifier.height(8.dp))
                         PrimaryAction("GUARDAR ESTADO ACTUAL COMO RECETA") { saveCurrentRecipe() }
                     }
-
-                    // ---------- Películas (68) ----------
                     1 -> {
                         SectionTitle("PELÍCULAS · ${FilmCatalog.all.size}")
                         Row(
@@ -1160,6 +1706,11 @@ private fun OptionsSheet(
                         }
                         Spacer(Modifier.height(8.dp))
                         Text(selectedFilm.label, color = CameraYellow, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+
+                        Spacer(Modifier.height(10.dp))
+                        PrimaryAction("EXPLORAR BOTES 3D (M-FILM)") {
+                            onDismiss()
+                        }
 
                         SectionTitle("QUÍMICA")
                         HudSwitchRow("Grano analógico", state.grainEnabled) { onToggleGrain() }
@@ -1200,8 +1751,6 @@ private fun OptionsSheet(
                             fontSize = 10.sp
                         )
                     }
-
-                    // ---------- Exposición / Enfoque ----------
                     2 -> {
                         SectionTitle("EXPOSICIÓN / ENFOQUE")
                         Text(
@@ -1210,83 +1759,48 @@ private fun OptionsSheet(
                             fontSize = 10.sp
                         )
                         Spacer(Modifier.height(8.dp))
-                        HudSwitchRow("Histograma RGB", hud.showHistogram) {
-                            config.hudState = hud.copy(showHistogram = it)
-                        }
-                        HudSwitchRow("Exposímetro EV", hud.showExposureMeter) {
-                            config.hudState = hud.copy(showExposureMeter = it)
-                        }
-                        HudSwitchRow("Focus Peaking", hud.showFocusPeaking) {
-                            config.hudState = hud.copy(showFocusPeaking = it)
-                        }
-                        HudSwitchRow("Cebras (zebras)", hud.showZebras) {
-                            config.hudState = hud.copy(showZebras = it)
-                        }
-                        HudSwitchRow("Visor puro (ocultar todo)", hud.pureViewfinderMode) {
-                            config.hudState = hud.copy(pureViewfinderMode = it)
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            "Tap-to-Focus siempre activo en el visor: toca para clavar el cuadro ámbar.",
-                            color = ExpertRawPalette.ChromeDim,
-                            fontSize = 10.sp
-                        )
+                        HudSwitchRow("Histograma RGB", hud.showHistogram) { config.hudState = hud.copy(showHistogram = it) }
+                        HudSwitchRow("Exposímetro EV", hud.showExposureMeter) { config.hudState = hud.copy(showExposureMeter = it) }
+                        HudSwitchRow("Focus Peaking", hud.showFocusPeaking) { config.hudState = hud.copy(showFocusPeaking = it) }
+                        HudSwitchRow("Cebras (zebras)", hud.showZebras) { config.hudState = hud.copy(showZebras = it) }
+                        HudSwitchRow("Visor puro (ocultar todo)", hud.pureViewfinderMode) { config.hudState = hud.copy(pureViewfinderMode = it) }
                     }
-
-                    // ---------- Encuadre / Nivel ----------
                     3 -> {
                         SectionTitle("ENCUADRE / NIVEL")
-                        HudSwitchRow("Nivel de horizonte", hud.showHorizonLevel) {
-                            config.hudState = hud.copy(showHorizonLevel = it)
-                        }
-                        HudSwitchRow("Guías de composición", hud.showGridGuides) {
-                            config.hudState = hud.copy(showGridGuides = it)
-                        }
+                        HudSwitchRow("Nivel de horizonte", hud.showHorizonLevel) { config.hudState = hud.copy(showHorizonLevel = it) }
+                        HudSwitchRow("Guías de composición", hud.showGridGuides) { config.hudState = hud.copy(showGridGuides = it) }
                         Spacer(Modifier.height(10.dp))
-                        GuideChips(
-                            selected = state.guideMode,
-                            onSelect = { onStateChange(state.copy(guideMode = it)) }
-                        )
+                        GuideChips(selected = state.guideMode, onSelect = { onStateChange(state.copy(guideMode = it)) })
 
                         SectionTitle("RELACIÓN DE ASPECTO")
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
-                        ) {
+                        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
                             AspectRatioMode.entries.forEach { mode ->
-                                SelectChip(mode.label, config.aspectRatio == mode) {
-                                    config.aspectRatio = mode
-                                }
+                                SelectChip(mode.label, config.aspectRatio == mode) { config.aspectRatio = mode }
                             }
                         }
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            "El visor conserva el marco 3:4 y recorta con máscara limpia.",
-                            color = ExpertRawPalette.ChromeDim,
-                            fontSize = 10.sp
-                        )
                     }
-
-                    // ---------- Campo / RAW ----------
                     else -> {
-                        SectionTitle("PLANIFICADOR CELESTE")
-                        PrimaryAction(
-                            if (plannerOpen) "OCULTAR PLANIFICADOR" else "ABRIR PLANIFICADOR CELESTE"
-                        ) { plannerOpen = !plannerOpen }
-                        if (plannerOpen) {
-                            Spacer(Modifier.height(10.dp))
-                            CelestialPlannerSheet(lat = 0.0, lon = 0.0, date = System.currentTimeMillis())
+                        SectionTitle("HORQUILLADO AEB")
+                        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                            SelectChip("Sencillo", prefs.aebShots == 1) { config.capturePrefs = prefs.copy(aebShots = 1) }
+                            SelectChip("AEB 3 tomas", prefs.aebShots == 3) { config.capturePrefs = prefs.copy(aebShots = 3) }
+                            SelectChip("AEB 5 tomas", prefs.aebShots == 5) { config.capturePrefs = prefs.copy(aebShots = 5) }
                         }
+
+                        SectionTitle("ILUMINACIÓN Y TORCH")
+                        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                            listOf(0 to "OFF", 1 to "AUTO", 2 to "RELLENO", 3 to "TORCH").forEach { (mode, label) ->
+                                SelectChip(label, prefs.flashMode == mode) { config.capturePrefs = prefs.copy(flashMode = mode) }
+                            }
+                        }
+
+                        SectionTitle("MODO NOCTURNO ROJO")
+                        HudSwitchRow("Visión nocturna roja", prefs.redNightVision) { config.capturePrefs = prefs.copy(redNightVision = it) }
 
                         SectionTitle("CAPTURA RAW")
                         Row(modifier = Modifier.fillMaxWidth()) {
-                            SelectChip("RAW", prefs.rawPlusJpeg.not()) {
-                                config.capturePrefs = config.capturePrefs.copy(rawPlusJpeg = false)
-                            }
-                            SelectChip("RAW + JPG", prefs.rawPlusJpeg) {
-                                config.capturePrefs = config.capturePrefs.copy(rawPlusJpeg = true)
-                            }
+                            SelectChip("RAW", prefs.rawPlusJpeg.not()) { config.capturePrefs = config.capturePrefs.copy(rawPlusJpeg = false) }
+                            SelectChip("RAW + JPG", prefs.rawPlusJpeg) { config.capturePrefs = config.capturePrefs.copy(rawPlusJpeg = true) }
                         }
 
                         SectionTitle("TEMPORIZADOR")
@@ -1302,16 +1816,7 @@ private fun OptionsSheet(
                         }
 
                         SectionTitle("HÁPTICA")
-                        HudSwitchRow("Vibración táctil", prefs.hapticsEnabled) {
-                            config.capturePrefs = config.capturePrefs.copy(hapticsEnabled = it)
-                        }
-
-                        Spacer(Modifier.height(18.dp))
-                        Text(
-                            "Rollo: ${if (roll.enabled) roll.label else "libre"} · Estado: $status",
-                            color = ExpertRawPalette.ChromeDim,
-                            fontSize = 9.sp
-                        )
+                        HudSwitchRow("Vibración táctil", prefs.hapticsEnabled) { config.capturePrefs = config.capturePrefs.copy(hapticsEnabled = it) }
                     }
                 }
                 Spacer(Modifier.height(30.dp))
@@ -1320,16 +1825,26 @@ private fun OptionsSheet(
     }
 }
 
+private fun evLabel(ev: Int): String = if (ev > 0) "+$ev" else "$ev"
+private fun focusLabel(state: ManualState): String = if (!state.focusManual) "AF" else if (state.focusDistance <= 0.01f) "∞" else String.format("%.2f", state.focusDistance)
+private fun sceneLabel(mode: CameraSceneMode): String = SceneModes.firstOrNull { it.first == mode }?.second ?: "Modo"
+
+private fun filmCanisterColor(f: Film): Color = when {
+    f.kind == FilmKind.BW -> Color(0xFF9A9A9A)
+    f.brand.contains("Kodak", true) && f.kind == FilmKind.SLIDE -> Color(0xFFE5B842)
+    f.brand.contains("Kodak", true) -> Color(0xFFF0B429)
+    f.brand.contains("Fuji", true) -> Color(0xFF66BB8A)
+    f.brand.contains("CineStill", true) -> Color(0xFF68B0E3)
+    f.brand.contains("Agfa", true) -> Color(0xFFE06D53)
+    f.brand.contains("Lomo", true) -> Color(0xFFD16BA5)
+    f.brand.contains("Rollei", true) -> Color(0xFF8FA3B0)
+    else -> Color(0xFFB5A486)
+}
+
 @Composable
 private fun SectionTitle(text: String) {
     Spacer(Modifier.height(20.dp))
-    Text(
-        text,
-        color = ChromeDim,
-        fontSize = 9.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 2.sp
-    )
+    Text(text, color = ChromeDim, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
     Spacer(Modifier.height(8.dp))
 }
 
@@ -1345,25 +1860,12 @@ private fun PrimaryAction(label: String, onClick: () -> Unit) {
             .padding(vertical = 11.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            label,
-            color = CameraYellow,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.2.sp
-        )
+        Text(label, color = CameraYellow, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
     }
 }
 
 @Composable
-private fun ModeChip(
-    label: String,
-    selected: Boolean,
-    favorite: Boolean,
-    modifier: Modifier = Modifier,
-    onSelect: () -> Unit,
-    onFavorite: () -> Unit
-) {
+private fun ModeChip(label: String, selected: Boolean, favorite: Boolean, modifier: Modifier = Modifier, onSelect: () -> Unit, onFavorite: () -> Unit) {
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
@@ -1373,23 +1875,8 @@ private fun ModeChip(
             .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            label,
-            color = if (selected) CameraYellow else ValueWhite,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
-        Text(
-            "★",
-            color = if (favorite) CameraYellow else ExpertRawPalette.ChromeDim,
-            fontSize = 12.sp,
-            modifier = Modifier
-                .clickable(onClick = onFavorite)
-                .padding(horizontal = 4.dp)
-        )
+        Text(label, color = if (selected) CameraYellow else ValueWhite, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text("★", color = if (favorite) CameraYellow else ExpertRawPalette.ChromeDim, fontSize = 12.sp, modifier = Modifier.clickable(onClick = onFavorite).padding(horizontal = 4.dp))
     }
 }
 
@@ -1404,12 +1891,7 @@ private fun CategoryChip(label: String, selected: Boolean, onClick: () -> Unit) 
             .clickable(onClick = onClick)
             .padding(horizontal = 9.dp, vertical = 5.dp)
     ) {
-        Text(
-            label,
-            color = if (selected) Color.Black else ChromeDim,
-            fontSize = 9.sp,
-            fontWeight = FontWeight.Bold
-        )
+        Text(label, color = if (selected) Color.Black else ChromeDim, fontSize = 9.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -1424,93 +1906,16 @@ private fun SelectChip(label: String, active: Boolean, onClick: () -> Unit) {
             .clickable(onClick = onClick)
             .padding(horizontal = 11.dp, vertical = 6.dp)
     ) {
-        Text(
-            label,
-            color = if (active) Color.Black else ChromeDim,
-            fontSize = 9.sp,
-            fontWeight = FontWeight.Bold
-        )
-    }
-}
-
-@Composable
-private fun SheetFilmCard(
-    film: Film,
-    selected: Boolean,
-    favorite: Boolean,
-    onSelect: () -> Unit,
-    onToggleFavorite: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .width(120.dp)
-            .padding(end = 8.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) ExpertRawPalette.AmberTrack else ChipBg)
-            .border(1.dp, if (selected) CameraYellow else ChipBorder, RoundedCornerShape(12.dp))
-            .clickable(onClick = onSelect)
-            .padding(8.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(22.dp)
-                    .clip(RoundedCornerShape(5.dp))
-                    .background(filmCanisterColor(film))
-                    .padding(horizontal = 6.dp),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                Text(film.process, color = Color.Black, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-            }
-            Spacer(Modifier.width(6.dp))
-            Text(
-                "★",
-                color = if (favorite) CameraYellow else ExpertRawPalette.ChromeDim,
-                fontSize = 14.sp,
-                modifier = Modifier
-                    .clickable(onClick = onToggleFavorite)
-                    .padding(horizontal = 2.dp)
-            )
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            film.name,
-            color = ValueWhite,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            "${film.brand} · ISO ${film.iso}",
-            color = ChromeDim,
-            fontSize = 9.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Text(label, color = if (active) Color.Black else ChromeDim, fontSize = 9.sp, fontWeight = FontWeight.Bold)
     }
 }
 
 @Composable
 private fun HudSwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = ValueWhite, fontSize = 13.sp)
         Spacer(Modifier.weight(1f))
-        Switch(
-            checked = checked,
-            onCheckedChange = onChange,
-            colors = yellowSwitchColors()
-        )
+        Switch(checked = checked, onCheckedChange = onChange, colors = yellowSwitchColors())
     }
 }
 
@@ -1526,11 +1931,7 @@ private fun yellowSwitchColors() = SwitchDefaults.colors(
 
 @Composable
 private fun GuideChips(selected: GuideMode, onSelect: (GuideMode) -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-    ) {
+    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
         GuideMode.entries.forEach { mode ->
             val active = mode == selected
             Box(
@@ -1542,95 +1943,12 @@ private fun GuideChips(selected: GuideMode, onSelect: (GuideMode) -> Unit) {
                     .clickable { onSelect(mode) }
                     .padding(horizontal = 10.dp, vertical = 6.dp)
             ) {
-                Text(
-                    mode.label,
-                    color = if (active) CameraYellow else ChromeDim,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
+                Text(mode.label, color = if (active) CameraYellow else ChromeDim, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
 }
 
-/* ------------------------------------------------------------------ */
-/* Utilidades                                                          */
-/* ------------------------------------------------------------------ */
-
-private fun evLabel(ev: Int): String = when {
-    ev > 0 -> "+$ev"
-    else -> "$ev"
-}
-
-private fun focusLabel(state: ManualState): String = when {
-    !state.focusManual -> "AF"
-    state.focusDistance <= 0.01f -> "∞"
-    else -> String.format("%.2f", state.focusDistance)
-}
-
-private fun sceneLabel(mode: CameraSceneMode): String =
-    SceneModes.firstOrNull { it.first == mode }?.second ?: "Modo"
-
-private fun filmCanisterColor(f: Film): Color {
-    return when {
-        f.kind == FilmKind.BW -> Color(0xFF9A9A9A)
-        f.brand.contains("Kodak", true) && f.kind == FilmKind.SLIDE -> Color(0xFFE5B842)
-        f.brand.contains("Kodak", true) -> Color(0xFFF0B429)
-        f.brand.contains("Fuji", true) -> Color(0xFF66BB8A)
-        f.brand.contains("CineStill", true) -> Color(0xFF68B0E3)
-        f.brand.contains("Agfa", true) -> Color(0xFFE06D53)
-        f.brand.contains("Lomo", true) -> Color(0xFFD16BA5)
-        f.brand.contains("Rollei", true) -> Color(0xFF8FA3B0)
-        else -> Color(0xFFB5A486)
-    }
-}
-
-/* ------------------------------------------------------------------ */
-/* Overlays                                                            */
-/* ------------------------------------------------------------------ */
-
-/**
- * Tap-to-Focus: cuadro de esquinas ámbar que se desvanece tras el toque.
- */
-@Composable
-private fun TapFocusReticle(point: Offset, trigger: Int, modifier: Modifier = Modifier) {
-    val alpha = remember { Animatable(1f) }
-    LaunchedEffect(trigger) {
-        alpha.snapTo(1f)
-        delay(850L)
-        alpha.animateTo(0f, tween(320))
-    }
-    Canvas(modifier = modifier) {
-        val side = 58.dp.toPx()
-        val half = side / 2f
-        val cx = point.x.coerceIn(half, size.width - half)
-        val cy = point.y.coerceIn(half, size.height - half)
-        val paint = CameraYellow.copy(alpha = alpha.value)
-        val stroke = 1.6.dp.toPx()
-        val arm = side * 0.24f
-
-        // Cuadro tenue + 4 esquinas marcadas
-        drawRect(
-            color = paint.copy(alpha = paint.alpha * 0.35f),
-            topLeft = Offset(cx - half, cy - half),
-            size = Size(side, side),
-            style = Stroke(1.dp.toPx())
-        )
-        drawLine(paint, Offset(cx - half, cy - half), Offset(cx - half + arm, cy - half), stroke)
-        drawLine(paint, Offset(cx - half, cy - half), Offset(cx - half, cy - half + arm), stroke)
-        drawLine(paint, Offset(cx + half, cy - half), Offset(cx + half - arm, cy - half), stroke)
-        drawLine(paint, Offset(cx + half, cy - half), Offset(cx + half, cy - half + arm), stroke)
-        drawLine(paint, Offset(cx - half, cy + half), Offset(cx - half + arm, cy + half), stroke)
-        drawLine(paint, Offset(cx - half, cy + half), Offset(cx - half, cy + half - arm), stroke)
-        drawLine(paint, Offset(cx + half, cy + half), Offset(cx + half - arm, cy + half), stroke)
-        drawLine(paint, Offset(cx + half, cy + half), Offset(cx + half, cy + half - arm), stroke)
-        drawCircle(paint, radius = 2.dp.toPx(), center = Offset(cx, cy))
-    }
-}
-
-/**
- * Máscara de recorte para relaciones distintas de 3:4 sobre el visor base.
- */
 @Composable
 private fun AspectCropOverlay(mode: AspectRatioMode, modifier: Modifier = Modifier) {
     if (mode == AspectRatioMode.THREE_FOUR) return
@@ -1666,46 +1984,13 @@ fun GuideOverlay(mode: GuideMode, modifier: Modifier = Modifier) {
         val color = Color.White.copy(alpha = 0.55f)
         val stroke = 1.2.dp.toPx(); val bold = 1.6.dp.toPx()
         fun line(x1: Float, y1: Float, x2: Float, y2: Float, sw: Float = stroke) = drawLine(color, Offset(x1, y1), Offset(x2, y2), strokeWidth = sw)
-        fun rect(l: Float, t: Float, r: Float, b: Float) = drawRect(color, topLeft = Offset(l, t), size = Size(r - l, b - t), style = Stroke(stroke))
         when (mode) {
             GuideMode.NONE -> {}
             GuideMode.RULE_OF_THIRDS -> { val x1 = w / 3f; val x2 = 2 * w / 3f; val y1 = h / 3f; val y2 = 2 * h / 3f; line(x1, 0f, x1, h); line(x2, 0f, x2, h); line(0f, y1, w, y1); line(0f, y2, w, y2) }
             GuideMode.GOLDEN_RATIO -> { val phi = 0.618f; val x1 = w * (1 - phi); val x2 = w * phi; val y1 = h * (1 - phi); val y2 = h * phi; line(x1, 0f, x1, h, bold); line(x2, 0f, x2, h, bold); line(0f, y1, w, y1, bold); line(0f, y2, w, y2, bold) }
-            GuideMode.FIBONACCI_SPIRAL -> drawFibonacciSpiral(color, stroke, w, h)
-            GuideMode.CENTER_CROSS -> { line(w / 2f, 0f, w / 2f, h); line(0f, h / 2f, w, h / 2f); val s = min(w, h) * 0.06f; line(w / 2f - s, h / 2f, w / 2f + s, h / 2f, bold); line(w / 2f, h / 2f - s, w / 2f, h / 2f + s, bold) }
-            GuideMode.DIAGONAL -> { line(0f, 0f, w, h); line(w, 0f, 0f, h); line(0f, h * 0.5f, w * 0.5f, 0f); line(w * 0.5f, h, w, h * 0.5f) }
-            GuideMode.TRIANGLES -> { line(0f, h, w, 0f); line(0f, 0f, w * 0.666f, h); line(w, h, w * 0.334f, 0f) }
-            GuideMode.GRID -> { for (i in 1 until 6) line(w * i / 6f, 0f, w * i / 6f, h); for (i in 1 until 6) line(0f, h * i / 6f, w, h * i / 6f) }
-            GuideMode.XPAN_65_24 -> { val targetH = w / 2.708f; val top = ((h - targetH) / 2f).coerceAtLeast(0f); val bottom = top + targetH; drawRect(Color.Black.copy(alpha = 0.65f), topLeft = Offset(0f, 0f), size = Size(w, top)); drawRect(Color.Black.copy(alpha = 0.65f), topLeft = Offset(0f, bottom), size = Size(w, h - bottom)); rect(0f, top, w, bottom); line(w / 3f, top, w / 3f, bottom); line(2 * w / 3f, top, 2 * w / 3f, bottom) }
-            GuideMode.CINEMA_239 -> { val targetH = w / 2.39f; val top = ((h - targetH) / 2f).coerceAtLeast(0f); val bottom = top + targetH; drawRect(Color.Black.copy(alpha = 0.65f), topLeft = Offset(0f, 0f), size = Size(w, top)); drawRect(Color.Black.copy(alpha = 0.65f), topLeft = Offset(0f, bottom), size = Size(w, h - bottom)); rect(0f, top, w, bottom); line(w / 3f, top, w / 3f, bottom); line(2 * w / 3f, top, 2 * w / 3f, bottom) }
+            else -> {}
         }
     }
-}
-
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFibonacciSpiral(color: Color, stroke: Float, w: Float, h: Float) {
-    val ratio = 1.618f
-    val boxW: Float; val boxH: Float
-    if (w / h > ratio) { boxH = h; boxW = h * ratio } else { boxW = w; boxH = w / ratio }
-    var l = (w - boxW) / 2f; var t = (h - boxH) / 2f; var r = l + boxW; var b = t + boxH
-    drawRect(color, topLeft = Offset(l, t), size = Size(boxW, boxH), style = Stroke(stroke))
-    var dir = 0
-    val path = Path()
-    for (i in 0 until 7) {
-        val ww = r - l; val hh = b - t
-        if (ww <= 2f || hh <= 2f) break
-        when (dir % 4) {
-            0 -> { val s = hh; if (l + s > r) break; drawLine(color, Offset(l + s, t), Offset(l + s, b), stroke); arcPath(path, l, t, s, s, 180f); l += s }
-            1 -> { val s = (r - l); if (t + s > b) break; drawLine(color, Offset(l, t + s), Offset(r, t + s), stroke); arcPath(path, r - s, t, s, s, 270f); t += s }
-            2 -> { val s = (b - t); if (r - s < l) break; drawLine(color, Offset(r - s, t), Offset(r - s, b), stroke); arcPath(path, r - s, b - s, s, s, 0f); r -= s }
-            3 -> { val s = (r - l); if (b - s < t) break; drawLine(color, Offset(l, b - s), Offset(r, b - s), stroke); arcPath(path, l, b - s, s, s, 90f); b -= s }
-        }
-        dir++
-    }
-    drawPath(path, color, style = Stroke(stroke * 1.4f))
-}
-
-private fun arcPath(path: Path, left: Float, top: Float, w: Float, h: Float, startAngle: Float) {
-    path.addArc(androidx.compose.ui.geometry.Rect(left, top, left + w, top + h), startAngle, 90f)
 }
 
 @Composable
@@ -1732,8 +2017,6 @@ fun HorizonLevel(modifier: Modifier = Modifier) {
         val cx = size.width / 2f; val cy = size.height / 2f; val len = size.width * 0.38f
         drawContext.transform.rotate(roll - 90f, pivot = Offset(cx, cy))
         drawLine(color, Offset(cx - len, cy), Offset(cx + len, cy), strokeWidth = 2.dp.toPx())
-        drawLine(color, Offset(cx - 20f, cy - 8f), Offset(cx - 20f, cy + 8f), strokeWidth = 2.dp.toPx())
-        drawLine(color, Offset(cx + 20f, cy - 8f), Offset(cx + 20f, cy + 8f), strokeWidth = 2.dp.toPx())
         drawCircle(color, radius = 4.dp.toPx(), center = Offset(cx, cy))
     }
 }

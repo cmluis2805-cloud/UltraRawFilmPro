@@ -93,75 +93,75 @@
 54            </intent-filter>
 55        </activity>
 56        <activity
-56-->[androidx.compose.ui:ui-tooling-android:1.7.5] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\d24825440bd6f33b872de3612b5a83fa\transformed\ui-tooling-release\AndroidManifest.xml:23:9-25:39
+56-->[androidx.compose.ui:ui-tooling-android:1.7.5] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\504bec312f38d6ccdb4c3e51c1ad68b0\transformed\jetified-ui-tooling-release\AndroidManifest.xml:23:9-25:39
 57            android:name="androidx.compose.ui.tooling.PreviewActivity"
-57-->[androidx.compose.ui:ui-tooling-android:1.7.5] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\d24825440bd6f33b872de3612b5a83fa\transformed\ui-tooling-release\AndroidManifest.xml:24:13-71
+57-->[androidx.compose.ui:ui-tooling-android:1.7.5] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\504bec312f38d6ccdb4c3e51c1ad68b0\transformed\jetified-ui-tooling-release\AndroidManifest.xml:24:13-71
 58            android:exported="true" />
-58-->[androidx.compose.ui:ui-tooling-android:1.7.5] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\d24825440bd6f33b872de3612b5a83fa\transformed\ui-tooling-release\AndroidManifest.xml:25:13-36
+58-->[androidx.compose.ui:ui-tooling-android:1.7.5] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\504bec312f38d6ccdb4c3e51c1ad68b0\transformed\jetified-ui-tooling-release\AndroidManifest.xml:25:13-36
 59
 60        <provider
-60-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\26d806e6161933a2985c2904ffec6f53\transformed\emoji2-1.3.0\AndroidManifest.xml:24:9-32:20
+60-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\8f9b541ebe3aebb0970876db33534a1f\transformed\jetified-emoji2-1.3.0\AndroidManifest.xml:24:9-32:20
 61            android:name="androidx.startup.InitializationProvider"
-61-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\26d806e6161933a2985c2904ffec6f53\transformed\emoji2-1.3.0\AndroidManifest.xml:25:13-67
+61-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\8f9b541ebe3aebb0970876db33534a1f\transformed\jetified-emoji2-1.3.0\AndroidManifest.xml:25:13-67
 62            android:authorities="com.ultraraw.filmpro.androidx-startup"
-62-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\26d806e6161933a2985c2904ffec6f53\transformed\emoji2-1.3.0\AndroidManifest.xml:26:13-68
+62-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\8f9b541ebe3aebb0970876db33534a1f\transformed\jetified-emoji2-1.3.0\AndroidManifest.xml:26:13-68
 63            android:exported="false" >
-63-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\26d806e6161933a2985c2904ffec6f53\transformed\emoji2-1.3.0\AndroidManifest.xml:27:13-37
+63-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\8f9b541ebe3aebb0970876db33534a1f\transformed\jetified-emoji2-1.3.0\AndroidManifest.xml:27:13-37
 64            <meta-data
-64-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\26d806e6161933a2985c2904ffec6f53\transformed\emoji2-1.3.0\AndroidManifest.xml:29:13-31:52
+64-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\8f9b541ebe3aebb0970876db33534a1f\transformed\jetified-emoji2-1.3.0\AndroidManifest.xml:29:13-31:52
 65                android:name="androidx.emoji2.text.EmojiCompatInitializer"
-65-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\26d806e6161933a2985c2904ffec6f53\transformed\emoji2-1.3.0\AndroidManifest.xml:30:17-75
+65-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\8f9b541ebe3aebb0970876db33534a1f\transformed\jetified-emoji2-1.3.0\AndroidManifest.xml:30:17-75
 66                android:value="androidx.startup" />
-66-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\26d806e6161933a2985c2904ffec6f53\transformed\emoji2-1.3.0\AndroidManifest.xml:31:17-49
+66-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\8f9b541ebe3aebb0970876db33534a1f\transformed\jetified-emoji2-1.3.0\AndroidManifest.xml:31:17-49
 67            <meta-data
-67-->[androidx.lifecycle:lifecycle-process:2.8.7] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\678e2c77dcfc04ce0723ee91a13ba700\transformed\lifecycle-process-2.8.7\AndroidManifest.xml:29:13-31:52
+67-->[androidx.lifecycle:lifecycle-process:2.8.7] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\118944d1d1c992da63549c54a94652f1\transformed\jetified-lifecycle-process-2.8.7\AndroidManifest.xml:29:13-31:52
 68                android:name="androidx.lifecycle.ProcessLifecycleInitializer"
-68-->[androidx.lifecycle:lifecycle-process:2.8.7] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\678e2c77dcfc04ce0723ee91a13ba700\transformed\lifecycle-process-2.8.7\AndroidManifest.xml:30:17-78
+68-->[androidx.lifecycle:lifecycle-process:2.8.7] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\118944d1d1c992da63549c54a94652f1\transformed\jetified-lifecycle-process-2.8.7\AndroidManifest.xml:30:17-78
 69                android:value="androidx.startup" />
-69-->[androidx.lifecycle:lifecycle-process:2.8.7] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\678e2c77dcfc04ce0723ee91a13ba700\transformed\lifecycle-process-2.8.7\AndroidManifest.xml:31:17-49
+69-->[androidx.lifecycle:lifecycle-process:2.8.7] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\118944d1d1c992da63549c54a94652f1\transformed\jetified-lifecycle-process-2.8.7\AndroidManifest.xml:31:17-49
 70            <meta-data
-70-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\c64d874ccce1a28a755bd3ddc38fddd0\transformed\profileinstaller-1.3.1\AndroidManifest.xml:29:13-31:52
+70-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\2473cfca8347d7108e8680cafbe83e3b\transformed\jetified-profileinstaller-1.3.1\AndroidManifest.xml:29:13-31:52
 71                android:name="androidx.profileinstaller.ProfileInstallerInitializer"
-71-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\c64d874ccce1a28a755bd3ddc38fddd0\transformed\profileinstaller-1.3.1\AndroidManifest.xml:30:17-85
+71-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\2473cfca8347d7108e8680cafbe83e3b\transformed\jetified-profileinstaller-1.3.1\AndroidManifest.xml:30:17-85
 72                android:value="androidx.startup" />
-72-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\c64d874ccce1a28a755bd3ddc38fddd0\transformed\profileinstaller-1.3.1\AndroidManifest.xml:31:17-49
+72-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\2473cfca8347d7108e8680cafbe83e3b\transformed\jetified-profileinstaller-1.3.1\AndroidManifest.xml:31:17-49
 73        </provider>
 74
 75        <receiver
-75-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\c64d874ccce1a28a755bd3ddc38fddd0\transformed\profileinstaller-1.3.1\AndroidManifest.xml:34:9-52:20
+75-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\2473cfca8347d7108e8680cafbe83e3b\transformed\jetified-profileinstaller-1.3.1\AndroidManifest.xml:34:9-52:20
 76            android:name="androidx.profileinstaller.ProfileInstallReceiver"
-76-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\c64d874ccce1a28a755bd3ddc38fddd0\transformed\profileinstaller-1.3.1\AndroidManifest.xml:35:13-76
+76-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\2473cfca8347d7108e8680cafbe83e3b\transformed\jetified-profileinstaller-1.3.1\AndroidManifest.xml:35:13-76
 77            android:directBootAware="false"
-77-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\c64d874ccce1a28a755bd3ddc38fddd0\transformed\profileinstaller-1.3.1\AndroidManifest.xml:36:13-44
+77-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\2473cfca8347d7108e8680cafbe83e3b\transformed\jetified-profileinstaller-1.3.1\AndroidManifest.xml:36:13-44
 78            android:enabled="true"
-78-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\c64d874ccce1a28a755bd3ddc38fddd0\transformed\profileinstaller-1.3.1\AndroidManifest.xml:37:13-35
+78-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\2473cfca8347d7108e8680cafbe83e3b\transformed\jetified-profileinstaller-1.3.1\AndroidManifest.xml:37:13-35
 79            android:exported="true"
-79-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\c64d874ccce1a28a755bd3ddc38fddd0\transformed\profileinstaller-1.3.1\AndroidManifest.xml:38:13-36
+79-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\2473cfca8347d7108e8680cafbe83e3b\transformed\jetified-profileinstaller-1.3.1\AndroidManifest.xml:38:13-36
 80            android:permission="android.permission.DUMP" >
-80-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\c64d874ccce1a28a755bd3ddc38fddd0\transformed\profileinstaller-1.3.1\AndroidManifest.xml:39:13-57
+80-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\2473cfca8347d7108e8680cafbe83e3b\transformed\jetified-profileinstaller-1.3.1\AndroidManifest.xml:39:13-57
 81            <intent-filter>
-81-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\c64d874ccce1a28a755bd3ddc38fddd0\transformed\profileinstaller-1.3.1\AndroidManifest.xml:40:13-42:29
+81-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\2473cfca8347d7108e8680cafbe83e3b\transformed\jetified-profileinstaller-1.3.1\AndroidManifest.xml:40:13-42:29
 82                <action android:name="androidx.profileinstaller.action.INSTALL_PROFILE" />
-82-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\c64d874ccce1a28a755bd3ddc38fddd0\transformed\profileinstaller-1.3.1\AndroidManifest.xml:41:17-91
-82-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\c64d874ccce1a28a755bd3ddc38fddd0\transformed\profileinstaller-1.3.1\AndroidManifest.xml:41:25-88
+82-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\2473cfca8347d7108e8680cafbe83e3b\transformed\jetified-profileinstaller-1.3.1\AndroidManifest.xml:41:17-91
+82-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\2473cfca8347d7108e8680cafbe83e3b\transformed\jetified-profileinstaller-1.3.1\AndroidManifest.xml:41:25-88
 83            </intent-filter>
 84            <intent-filter>
-84-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\c64d874ccce1a28a755bd3ddc38fddd0\transformed\profileinstaller-1.3.1\AndroidManifest.xml:43:13-45:29
+84-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\2473cfca8347d7108e8680cafbe83e3b\transformed\jetified-profileinstaller-1.3.1\AndroidManifest.xml:43:13-45:29
 85                <action android:name="androidx.profileinstaller.action.SKIP_FILE" />
-85-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\c64d874ccce1a28a755bd3ddc38fddd0\transformed\profileinstaller-1.3.1\AndroidManifest.xml:44:17-85
-85-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\c64d874ccce1a28a755bd3ddc38fddd0\transformed\profileinstaller-1.3.1\AndroidManifest.xml:44:25-82
+85-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\2473cfca8347d7108e8680cafbe83e3b\transformed\jetified-profileinstaller-1.3.1\AndroidManifest.xml:44:17-85
+85-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\2473cfca8347d7108e8680cafbe83e3b\transformed\jetified-profileinstaller-1.3.1\AndroidManifest.xml:44:25-82
 86            </intent-filter>
 87            <intent-filter>
-87-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\c64d874ccce1a28a755bd3ddc38fddd0\transformed\profileinstaller-1.3.1\AndroidManifest.xml:46:13-48:29
+87-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\2473cfca8347d7108e8680cafbe83e3b\transformed\jetified-profileinstaller-1.3.1\AndroidManifest.xml:46:13-48:29
 88                <action android:name="androidx.profileinstaller.action.SAVE_PROFILE" />
-88-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\c64d874ccce1a28a755bd3ddc38fddd0\transformed\profileinstaller-1.3.1\AndroidManifest.xml:47:17-88
-88-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\c64d874ccce1a28a755bd3ddc38fddd0\transformed\profileinstaller-1.3.1\AndroidManifest.xml:47:25-85
+88-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\2473cfca8347d7108e8680cafbe83e3b\transformed\jetified-profileinstaller-1.3.1\AndroidManifest.xml:47:17-88
+88-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\2473cfca8347d7108e8680cafbe83e3b\transformed\jetified-profileinstaller-1.3.1\AndroidManifest.xml:47:25-85
 89            </intent-filter>
 90            <intent-filter>
-90-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\c64d874ccce1a28a755bd3ddc38fddd0\transformed\profileinstaller-1.3.1\AndroidManifest.xml:49:13-51:29
+90-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\2473cfca8347d7108e8680cafbe83e3b\transformed\jetified-profileinstaller-1.3.1\AndroidManifest.xml:49:13-51:29
 91                <action android:name="androidx.profileinstaller.action.BENCHMARK_OPERATION" />
-91-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\c64d874ccce1a28a755bd3ddc38fddd0\transformed\profileinstaller-1.3.1\AndroidManifest.xml:50:17-95
-91-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\c64d874ccce1a28a755bd3ddc38fddd0\transformed\profileinstaller-1.3.1\AndroidManifest.xml:50:25-92
+91-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\2473cfca8347d7108e8680cafbe83e3b\transformed\jetified-profileinstaller-1.3.1\AndroidManifest.xml:50:17-95
+91-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Pzycho\.gradle\caches\9.5.0\transforms\2473cfca8347d7108e8680cafbe83e3b\transformed\jetified-profileinstaller-1.3.1\AndroidManifest.xml:50:25-92
 92            </intent-filter>
 93        </receiver>
 94    </application>

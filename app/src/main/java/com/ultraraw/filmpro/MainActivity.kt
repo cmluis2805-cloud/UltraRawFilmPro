@@ -28,10 +28,12 @@ import com.ultraraw.filmpro.film.RollState
 import com.ultraraw.filmpro.film.DngEntry
 import com.ultraraw.filmpro.ui.CameraScreen
 import com.ultraraw.filmpro.ui.theme.UltraRawFilmProTheme
+import com.ultraraw.filmpro.wear.HuaweiFitRemoteController
 
 class MainActivity : ComponentActivity(), CameraController.StatusCallback {
 
     private lateinit var controller: CameraController
+    private lateinit var huaweiRemote: HuaweiFitRemoteController
     private var glRenderer: FilmRenderer? = null
     private var glView: GLSurfaceView? = null
     private var lastOpenedLens: LensType? = null
@@ -60,6 +62,22 @@ class MainActivity : ComponentActivity(), CameraController.StatusCallback {
         enableEdgeToEdge()
         controller = CameraController(this)
         controller.setStatusCallback(this)
+
+        huaweiRemote = HuaweiFitRemoteController(
+            context = this,
+            onCapture = { onCapturePressed() },
+            onNextLens = {
+                val types = listOf(LensType.ULTRA_WIDE, LensType.WIDE, LensType.TELE_3X, LensType.TELE_10X)
+                val currentLens = manualState.value.lens
+                val idx = types.indexOf(currentLens)
+                val nextType = types[(idx + 1) % types.size]
+                manualState.value = manualState.value.copy(lens = nextType)
+                selectLens(nextType)
+            },
+            onToggleTimer = {
+                Toast.makeText(this, "Huawei Watch: Temporizador alternado", Toast.LENGTH_SHORT).show()
+            }
+        )
 
         setContent {
             UltraRawFilmProTheme {
@@ -149,7 +167,6 @@ class MainActivity : ComponentActivity(), CameraController.StatusCallback {
                     val renderer = FilmRenderer(ctx)
                     renderer.film = selectedFilmState.value
                     glRenderer = renderer
-                    // El controlador reorienta el visor en cada cambio real de lente.
                     controller.rendererSync = object : CameraController.RendererSync {
                         override fun setSensorOrientation(degrees: Int) {
                             renderer.setSensorOrientation(degrees)
@@ -169,7 +186,6 @@ class MainActivity : ComponentActivity(), CameraController.StatusCallback {
             },
             update = {
                 glRenderer?.film = selectedFilmState.value
-                // La rotación del display puede cambiar sin recrear la vista.
                 glRenderer?.displayRotationDeg = controller.getDisplayRotationDegrees()
             }
         )
@@ -189,15 +205,9 @@ class MainActivity : ComponentActivity(), CameraController.StatusCallback {
         if (lastOpenedLens == lensType) return
         lastOpenedLens = lensType
         st.setOnFrameAvailableListener { view.requestRender() }
-        // El controlador cierra la sesión previa, elige el tamaño válido para la lente,
-        // enruta la sub-lente física y sincroniza el renderer.
         controller.selectLens(lensType, st)
     }
 
-    /**
-     * Cambio de lente desde los botones 0.6 / 1 / 3 / 10 de CameraScreen.
-     * Delega en CameraController.selectLens(), que reabre la sesión en la sub-lente real.
-     */
     private fun selectLens(lensType: LensType) {
         val renderer = glRenderer ?: return
         val st = renderer.surfaceTexture ?: return
@@ -280,9 +290,11 @@ class MainActivity : ComponentActivity(), CameraController.StatusCallback {
     override fun onResume() {
         super.onResume()
         glView?.onResume()
+        huaweiRemote.start()
     }
 
     override fun onPause() {
+        huaweiRemote.stop()
         glView?.onPause()
         super.onPause()
     }
@@ -292,4 +304,3 @@ class MainActivity : ComponentActivity(), CameraController.StatusCallback {
         super.onDestroy()
     }
 }
-

@@ -3,6 +3,7 @@
 import android.hardware.camera2.CameraCharacteristics
 import android.util.Range
 import android.util.Size
+import com.ultraraw.filmpro.ui.CaptureMode
 
 /**
  * Tablas exactas (estilo Expert RAW) y descriptores de la UI.
@@ -143,5 +144,6 @@ data class ManualState(
     val evIndex: Int = 0,            // -4..+4 stops shown as slider
     val guideMode: GuideMode = GuideMode.RULE_OF_THIRDS,
     val grainEnabled: Boolean = true,
-    val showLevel: Boolean = true
+    val showLevel: Boolean = true,
+    val captureMode: CaptureMode = CaptureMode.IMAGE_MODE
 )

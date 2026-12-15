@@ -1,5 +1,5 @@
 ﻿UltraRaw Film Pro - reporte de prueba en dispositivo
-Fecha:      2026-12-11 21:02:59
+Fecha:      2026-12-14 18:29:41
 Serial:     R5CR92J7MKB
 Modelo:     SM-G998U1 (Android 15, API 35)
 Paquete:    com.ultraraw.filmpro
@@ -16,7 +16,7 @@ OK    Carpeta de capturas: H:\claude\UltraRawFilmPro\capturas_test
 OK    Dispositivo: R5CR92J7MKB
       Modelo: SM-G998U1 | Android 15 (API 35)
       Pantalla: 1440x3200 px | 560 dpi | factor dp x3.5
-      APK: H:\claude\UltraRawFilmPro\app\build\outputs\apk\debug\app-debug.apk (27.2 MB)
+      APK: H:\claude\UltraRawFilmPro\app\build\outputs\apk\debug\app-debug.apk (26.8 MB)
       adb install -r -t (conservando datos)...
       Performing Streamed Install
 Success
@@ -38,36 +38,31 @@ OK    android.permission.CAMERA -> granted=true
 Status: ok
 LaunchState: COLD
 Activity: com.ultraraw.filmpro/.MainActivity
-TotalTime: 915
-WaitTime: 923
+TotalTime: 720
+WaitTime: 728
 Complete
-AVISO No se detecto la vista de camara en la jerarquia de UI; sigo con las capturas.
-OK    Captura guardada: H:\claude\UltraRawFilmPro\capturas_test\01_vista_principal.png (948 KB)
-AVISO La app no esta en primer plano; se relanza.
-AVISO No se pudo confirmar que la app este en primer plano.
-AVISO No se encontro el boton Opciones en la UI; uso coordenada calculada.
-      tap boton Opciones (fallback) en (1321,192)
+OK    Vista de camara visible
+OK    Captura guardada: H:\claude\UltraRawFilmPro\capturas_test\01_vista_principal.png (3123 KB)
+      tap boton Opciones en (1318,191)
 AVISO No se detecto el texto OPCIONES; se captura igualmente la pantalla actual.
-OK    Captura guardada: H:\claude\UltraRawFilmPro\capturas_test\02_menu_opciones.png (949 KB)
-AVISO La app no esta en primer plano; se relanza.
-FALLO La app no quedo en primer plano antes del disparo.
-      DNG existentes antes del disparo: 5
+OK    Captura guardada: H:\claude\UltraRawFilmPro\capturas_test\02_menu_opciones.png (180 KB)
+      DNG existentes antes del disparo: 6
         /sdcard/DCIM/UltraRawFilmPro/URAW_20261211_194812_876.dng
         /sdcard/DCIM/UltraRawFilmPro/URAW_20261211_195011_104.dng
         /sdcard/DCIM/UltraRawFilmPro/URAW_20261211_195240_254.dng
         /sdcard/DCIM/UltraRawFilmPro/URAW_20261211_195348_365.dng
         /sdcard/DCIM/UltraRawFilmPro/URAW_20261211_195840_356.dng
+        /sdcard/DCIM/UltraRawFilmPro/URAW_20261211_225804_702.dng
 AVISO No se encontro el obturador en la UI; uso coordenada calculada.
       tap obturador (fallback) en (720,2892)
       Esperando el DNG (maximo 25 s; RAW+DNG puede tardar varios segundos)...
-OK    Captura guardada: H:\claude\UltraRawFilmPro\capturas_test\03_tras_disparo.png (3797 KB)
+OK    Captura guardada: H:\claude\UltraRawFilmPro\capturas_test\03_tras_disparo.png (519 KB)
 FALLO No se creo ningun .dng nuevo en 25 s.
-      /sdcard/DCIM/UltraRawFilmPro -> 5 DNG(s)
+      /sdcard/DCIM/UltraRawFilmPro -> 6 DNG(s)
       /sdcard/Pictures/UltraRawFilmPro -> 0 DNG(s)
       Posibles causas: el dialogo de permiso de camara siguio abierto, el dispositivo no expone RAW_SENSOR,
       el obturador estaba bloqueado por el carrete, o el disparo cayo fuera del boton.
       Logcat relevante: H:\claude\UltraRawFilmPro\capturas_test\logcat.txt
 
-RESULTADO: CON FALLOS (2):
-  - La app no quedo en primer plano antes del disparo.
+RESULTADO: CON FALLOS (1):
   - No se creo ningun .dng nuevo en 25 s.

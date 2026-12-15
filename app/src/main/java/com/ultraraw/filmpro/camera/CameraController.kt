@@ -7,14 +7,17 @@ import android.graphics.SurfaceTexture
 import android.hardware.camera2.*
 import android.hardware.camera2.params.OutputConfiguration
 import android.hardware.camera2.params.SessionConfiguration
+import android.media.Image
 import android.media.ImageReader
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.view.Surface
 import android.view.WindowManager
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
-
+import com.ultraraw.filmpro.ui.CaptureMode
 class CameraController(private val context: Context) {
 
     interface StatusCallback {
@@ -50,8 +53,11 @@ class CameraController(private val context: Context) {
     private var logicalBackId: String = "0"
     private var currentLensInfo: LensInfo? = null
     private var manualState = ManualState()
-
     private var isCapturing = false
+
+    private val capturePairLock = Any()
+    private val pendingResults = ConcurrentHashMap<Long, TotalCaptureResult>()
+    private val pendingImages = ConcurrentHashMap<Long, Image>()
 
     fun setStatusCallback(callback: StatusCallback) {
         statusCallback = callback
@@ -74,6 +80,8 @@ class CameraController(private val context: Context) {
     }
 
     fun selectLens(lensType: LensType, surfaceTexture: SurfaceTexture) {
+        isClosed = false
+        closeCamera()
         val target = lenses.firstOrNull { it.type == lensType } ?: lenses.firstOrNull()
         if (target == null) {
             statusCallback?.onError("Lente $lensType no disponible")
@@ -90,6 +98,9 @@ class CameraController(private val context: Context) {
 
     @SuppressLint("MissingPermission")
     private fun openCameraAndCreateSession(lensInfo: LensInfo, surfaceTexture: SurfaceTexture) {
+        // Mejora crítica 1: Establecer isClosed = false antes de abrir cámara para permitir cambios de lente
+        isClosed = false
+        
         closeCamera()
         try {
             cameraManager.openCamera(lensInfo.logicalCameraId, safeExecutor(), object : CameraDevice.StateCallback() {
@@ -125,7 +136,26 @@ class CameraController(private val context: Context) {
 
             val rawSize = lensInfo.sensorSize
             imageReader?.close()
-            imageReader = ImageReader.newInstance(rawSize.width, rawSize.height, ImageFormat.RAW_SENSOR, 2)
+            imageReader = ImageReader.newInstance(rawSize.width, rawSize.height, ImageFormat.RAW_SENSOR, 2).apply {
+                setOnImageAvailableListener({ imReader ->
+                    val image = try {
+                        imReader.acquireNextImage()
+                    } catch (_: Throwable) {
+                        null
+                    } ?: return@setOnImageAvailableListener
+
+                    val timestamp = image.timestamp
+                    val matchingResult = synchronized(capturePairLock) {
+                        pendingResults.remove(timestamp) ?: run {
+                            pendingImages[timestamp] = image
+                            null
+                        }
+                    }
+                    if (matchingResult != null) {
+                        saveMatchedRaw(image, matchingResult)
+                    }
+                }, backgroundHandler)
+            }
 
             val previewConfig = OutputConfiguration(previewSurface!!)
             if (lensInfo.physicalCameraId != lensInfo.logicalCameraId) {
@@ -174,6 +204,16 @@ class CameraController(private val context: Context) {
     }
 
     private fun applyManualParams(builder: CaptureRequest.Builder, lensInfo: LensInfo) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val zoomRange = lensInfo.zoomRatioRange
+            val targetZoom = if (zoomRange != null) {
+                lensInfo.opticalZoomRatio.coerceIn(zoomRange.lower, zoomRange.upper)
+            } else {
+                lensInfo.opticalZoomRatio
+            }
+            builder.set(CaptureRequest.CONTROL_ZOOM_RATIO, targetZoom)
+        }
+
         if (manualState.isoIndex > 0) {
             builder.set(CaptureRequest.CONTROL_AE_MODE, CameraMetadata.CONTROL_AE_MODE_OFF)
             val iso = ManualParams.ISO_VALUES.getOrElse(manualState.isoIndex) { 100 }
@@ -237,6 +277,12 @@ class CameraController(private val context: Context) {
         val camera = cameraDevice ?: return
         val reader = imageReader ?: return
         if (isCapturing) return
+
+        if (manualState.captureMode != CaptureMode.IMAGE_MODE) {
+            // TODO: Implement other capture modes
+            return
+        }
+
         isCapturing = true
         statusCallback?.onCaptureState(true)
 
@@ -247,42 +293,25 @@ class CameraController(private val context: Context) {
             }
             applyManualParams(captureBuilder, lens)
 
-            var capturedImage: android.media.Image? = null
-            var captureResult: TotalCaptureResult? = null
-
-            fun checkAndSave() {
-                val img = capturedImage
-                val res = captureResult
-                if (img != null && res != null) {
-                    try {
-                        val captureRotation = 270
-                        val uri = rawSaver.save(img, res, lens.characteristics, captureRotation)
-                        isCapturing = false
-                        statusCallback?.onCaptureState(false)
-                        statusCallback?.onSaved(uri.toString())
-                    } catch (err: Throwable) {
-                        isCapturing = false
-                        statusCallback?.onCaptureState(false)
-                        statusCallback?.onError("Error guardando DNG: ${err.localizedMessage}")
-                    }
-                }
-            }
-
-            reader.setOnImageAvailableListener({ imReader ->
-                try {
-                    capturedImage = imReader.acquireNextImage()
-                    checkAndSave()
-                } catch (_: Throwable) {
-                    isCapturing = false
-                    statusCallback?.onCaptureState(false)
-                }
-            }, backgroundHandler)
-
             session.capture(captureBuilder.build(), object : CameraCaptureSession.CaptureCallback() {
                 override fun onCaptureCompleted(session: CameraCaptureSession, request: CaptureRequest, result: TotalCaptureResult) {
                     super.onCaptureCompleted(session, request, result)
-                    captureResult = result
-                    checkAndSave()
+                    val timestamp = result.get(CaptureResult.SENSOR_TIMESTAMP)
+                    if (timestamp == null) {
+                        isCapturing = false
+                        statusCallback?.onCaptureState(false)
+                        statusCallback?.onError("No hay metadatos para guardar DNG")
+                        return
+                    }
+                    val matchingImage = synchronized(capturePairLock) {
+                        pendingImages.remove(timestamp) ?: run {
+                            pendingResults[timestamp] = result
+                            null
+                        }
+                    }
+                    if (matchingImage != null) {
+                        saveMatchedRaw(matchingImage, result)
+                    }
                 }
 
                 override fun onCaptureFailed(session: CameraCaptureSession, request: CaptureRequest, failure: CaptureFailure) {
@@ -297,6 +326,30 @@ class CameraController(private val context: Context) {
             isCapturing = false
             statusCallback?.onCaptureState(false)
             statusCallback?.onError("Error al capturar: ${err.localizedMessage}")
+        }
+    }
+
+    private fun saveMatchedRaw(image: Image, result: TotalCaptureResult) {
+        val lens = currentLensInfo
+        if (lens == null) {
+            try { image.close() } catch (_: Throwable) {}
+            isCapturing = false
+            statusCallback?.onCaptureState(false)
+            statusCallback?.onError("No hay metadatos para guardar DNG")
+            return
+        }
+        try {
+            val captureRotation = 270
+            val uri = rawSaver.save(image, result, lens.characteristics, captureRotation)
+            isCapturing = false
+            statusCallback?.onCaptureState(false)
+            statusCallback?.onSaved(uri.toString())
+        } catch (err: Throwable) {
+            isCapturing = false
+            statusCallback?.onCaptureState(false)
+            statusCallback?.onError("Error guardando DNG: ${err.localizedMessage}")
+        } finally {
+            try { image.close() } catch (_: Throwable) {}
         }
     }
 
@@ -329,15 +382,16 @@ class CameraController(private val context: Context) {
             ?: android.util.Size(1920, 1080)
     }
 
-    private fun safeExecutor() = try {
-        if (sessionExecutor.isShutdown || sessionExecutor.isTerminated) {
-            sessionExecutor = Executors.newSingleThreadExecutor()
-        }
-        sessionExecutor
-    } catch (_: Throwable) {
-        Executors.newSingleThreadExecutor()
+    // Mejora crítica 1: ExecutorService único, no recrear en safeExecutor()
+    private var _sessionExecutor: ExecutorService? = Executors.newSingleThreadExecutor()
+    
+    private fun safeExecutor(): ExecutorService {
+        return _sessionExecutor ?: throw IllegalStateException("CameraController no inicializado")
     }
 
+    // Estado para evitar RejectedExecutionException al cambiar de lente
+    @Volatile var isClosed: Boolean = false
+    
     fun stop() {
         closeCamera()
         stopBackgroundThread()
@@ -345,28 +399,41 @@ class CameraController(private val context: Context) {
 
     fun release() {
         try {
-            sessionExecutor.shutdown()
+            _sessionExecutor?.shutdown()
+            _sessionExecutor = null
         } catch (_: Throwable) {}
     }
 
     private fun closeCamera() {
-        try {
-            captureSession?.close()
-        } catch (_: Throwable) {}
-        captureSession = null
-        try {
-            cameraDevice?.close()
-        } catch (_: Throwable) {}
-        cameraDevice = null
-        try {
-            previewSurface?.release()
-        } catch (_: Throwable) {}
-        previewSurface = null
-        try {
-            imageReader?.close()
-        } catch (_: Throwable) {}
-        imageReader = null
-        isCapturing = false
+        // Mejora crítica 1: Solo liberar si no está cerrado (evita RejectedExecutionException al cambiar lente)
+        if (!isClosed && _sessionExecutor != null) {
+            try {
+                captureSession?.close()
+            } catch (_: Throwable) {}
+            captureSession = null
+            try {
+                cameraDevice?.close()
+            } catch (_: Throwable) {}
+            cameraDevice = null
+            try {
+                previewSurface?.release()
+            } catch (_: Throwable) {}
+            previewSurface = null
+            try {
+                imageReader?.close()
+            } catch (_: Throwable) {}
+            imageReader = null
+            synchronized(capturePairLock) {
+                pendingResults.clear()
+                pendingImages.values.forEach { img ->
+                    try { img.close() } catch (_: Throwable) {}
+                }
+                pendingImages.clear()
+            }
+            isCapturing = false
+            
+            // Solo cerrar executor en release(), no al cambiar de lente
+        }
     }
 
     private fun stopBackgroundThread() {

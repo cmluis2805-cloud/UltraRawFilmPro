@@ -45,7 +45,10 @@ data class CapturePrefs(
     val timerSeconds: Int = 0,          // 0 = sin temporizador
     val rawPlusJpeg: Boolean = false,   // false = solo RAW
     val hapticsEnabled: Boolean = true,
-    val halationEnabled: Boolean = true
+    val halationEnabled: Boolean = true,
+    val aebShots: Int = 1,              // 1 = Sencillo, 3 = AEB 3 tomas, 5 = AEB 5 tomas
+    val flashMode: Int = 0,             // 0 = OFF, 1 = AUTO, 2 = FILL, 3 = TORCH
+    val redNightVision: Boolean = false // Filtro rojo monocromático
 )
 
 sealed class CameraSceneMode {
@@ -120,7 +123,6 @@ data class FavoritesAndPresetsState(
     val savedRecipes: MutableList<Recipe> = mutableListOf()
 ) {
     init {
-        // Recetas precargadas
         savedRecipes.add(Recipe("Rápido Familiar", CameraSceneMode.CALLE, HudToolsState(showHistogram = true, showFocusPeaking = false, showZebras = false, showHorizonLevel = false, showGridGuides = false, showTelemetry = false)))
         savedRecipes.add(Recipe("Calle Nocturna", CameraSceneMode.ASTRO, HudToolsState(showHistogram = true, showFocusPeaking = true, showZebras = true, showHorizonLevel = false, showGridGuides = false, showTelemetry = true)))
         savedRecipes.add(Recipe("Paisaje Dorado", CameraSceneMode.PAISAJE, HudToolsState(showHistogram = true, showFocusPeaking = false, showZebras = true, showHorizonLevel = true, showGridGuides = true, showTelemetry = true)))
@@ -128,7 +130,7 @@ data class FavoritesAndPresetsState(
 }
 
 /**
- * Estado de Compose para la UI de configuración.
+ * Estado de Compose para la configuración de la cámara.
  */
 @Stable
 class ProCameraConfigViewModel {
@@ -139,14 +141,10 @@ class ProCameraConfigViewModel {
     var capturePrefs by mutableStateOf(CapturePrefs())
     var toolsTab by mutableStateOf(0)
 
-    /**
-     * NATURAL: apaga películas, grano, halación y tintes nocturnos, devuelve
-     * todos los parámetros a AUTO y deja el encuadre limpio en 3:4.
-     */
     fun resetToNaturalShot() {
         currentMode = CameraSceneMode.CALLE
         hudState = HudToolsState.CLEAN
         aspectRatio = AspectRatioMode.THREE_FOUR
-        capturePrefs = capturePrefs.copy(halationEnabled = false)
+        capturePrefs = CapturePrefs()
     }
 }
